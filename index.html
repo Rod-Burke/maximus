@@ -8,7 +8,7 @@
     <meta name="theme-color" content="#1a1a2e">
     <link rel="icon" type="image/svg+xml" href="icon.svg">
     <link rel="apple-touch-icon" href="icon.svg">
-    <link rel="stylesheet" href="style.css?v=145">
+    <link rel="stylesheet" href="style.css?v=146">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
@@ -303,6 +303,7 @@
                 </select>
                 <select id="ct-sort-by" class="ct-filter-select" style="flex: 1 1 100%; margin-top: 0.25rem;">
                     <option value="seq">Sort: Sequence Order</option>
+                    <option value="updated">Sort: Last Modified</option>
                     <option value="priority">Sort: Priority</option>
                     <option value="status">Sort: Status</option>
                     <option value="date">Sort: Date Created</option>
@@ -778,7 +779,7 @@
 
     <!-- PWA Update Notification Toast -->
     <div id="update-toast" class="update-toast hidden">
-        <span class="update-toast-text">Maximus has been updated (<span id="update-toast-version">v145</span>).</span>
+        <span class="update-toast-text">Maximus has been updated (<span id="update-toast-version">v146</span>).</span>
         <button id="update-toast-btn">Reload</button>
     </div>
 
@@ -840,8 +841,8 @@
         </div>
     </div>
 
-    <script src="media-capture.js?v=145"></script>
-    <script src="app.js?v=145"></script>
+    <script src="media-capture.js?v=146"></script>
+    <script src="app.js?v=146"></script>
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('sw.js').then(reg => {

@@ -4193,6 +4193,8 @@ function renderCodingTasksList(tasks) {
             if (sa !== sb) return sa - sb;
             return new Date(a.created_at) - new Date(b.created_at);
         });
+    } else if (sortBy === 'updated') {
+        tasks.sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at));
     } else if (sortBy === 'date') {
         tasks.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     } else {
@@ -4417,6 +4419,52 @@ function resolveFeatureVerificationUrl(t) {
     return null;
 }
 
+const DEPLOYED_LABELS = {
+    local: '💻 Local',
+    dev: '🧪 Dev',
+    prod: '🚀 Prod'
+};
+
+function applyDeploymentEnvToFeature(featureInfo, deployedTo) {
+    if (!featureInfo || !featureInfo.url) return featureInfo;
+    const env = (deployedTo || '').toLowerCase();
+    const envIcons = { local: '💻', dev: '🧪', prod: '🚀' };
+    const envSuffixes = { local: ' (Local)', dev: ' (Dev)', prod: ' (Prod)' };
+    const res = { ...featureInfo };
+    const airMariaOriginRe = /^https?:\/\/(?:airmaria-local\.local|dev\.airmaria\.com|(?:www\.)?airmaria\.com)(?=\/|$)/i;
+    if (airMariaOriginRe.test(res.url)) {
+        if (env === 'local') {
+            res.url = res.url.replace(airMariaOriginRe, 'http://airmaria-local.local');
+            res.envIcon = envIcons.local;
+            res.envSuffix = envSuffixes.local;
+        } else if (env === 'dev') {
+            res.url = res.url.replace(airMariaOriginRe, 'https://dev.airmaria.com');
+            res.envIcon = envIcons.dev;
+            res.envSuffix = envSuffixes.dev;
+        } else if (env === 'prod') {
+            res.url = res.url.replace(airMariaOriginRe, 'https://airmaria.com');
+            res.envIcon = envIcons.prod;
+            res.envSuffix = envSuffixes.prod;
+        }
+    } else if (env && envIcons[env]) {
+        res.envIcon = envIcons[env];
+        res.envSuffix = envSuffixes[env];
+    }
+    return res;
+}
+
+function formatCodingTaskDate(isoStr) {
+    if (!isoStr) return '';
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return '';
+    const now = new Date();
+    const opts = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+    if (d.getFullYear() !== now.getFullYear()) {
+        opts.year = 'numeric';
+    }
+    return d.toLocaleString('en-US', opts);
+}
+
 function renderCodingTaskCard(t) {
     const meta = t.metadata || {};
     const ct = meta.coding_task || {};
@@ -4432,6 +4480,13 @@ function renderCodingTaskCard(t) {
     const summary = meta.summary || t.content.substring(0, 80);
     const workspaceScope = meta.workspace_scope || ct.workspace_scope || detectWorkspaceScopeFromText(t.content || '', summary, project);
     const workspaceBadgeLabel = workspaceScope === 'airmaria' ? '⛪ AirMaria' : '🧠 OpenBrain';
+    const deployedTo = (ct.deployed_to || '').toLowerCase();
+    const deployedLabel = DEPLOYED_LABELS[deployedTo] || '';
+    const deployedTitle = deployedTo
+        ? `Deployed to ${deployedTo.toUpperCase()}${ct.deployed_at ? ' (' + formatCodingTaskDate(ct.deployed_at) + ')' : ''}`
+        : 'Deployment stage not set';
+    const modifiedIso = t.updated_at || t.created_at || '';
+    const modifiedLabel = formatCodingTaskDate(modifiedIso);
 
     el.innerHTML = `
         <div class="ct-card-header">
@@ -4440,6 +4495,8 @@ function renderCodingTaskCard(t) {
                 <div class="ct-summary">${escapeHtml(summary)}</div>
                 <div class="ct-meta-row">
                     <span class="ct-badge status-${status}">${STATUS_LABELS[status] || status}</span>
+                    ${deployedLabel ? `<span class="ct-badge ct-deployed-badge deployed-${deployedTo}" title="${escapeHtml(deployedTitle)}">${deployedLabel}</span>` : `<span class="ct-badge ct-deployed-badge hidden" title="${escapeHtml(deployedTitle)}"></span>`}
+                    ${modifiedLabel ? `<span class="ct-badge ct-modified-badge" title="Last modified: ${escapeHtml(modifiedIso)}">🕒 ${escapeHtml(modifiedLabel)}</span>` : ''}
                     <span class="ct-badge project">${PROJECT_LABELS[project] || project}</span>
                     <span class="ct-badge workspace-scope" title="Workspace scope: ${escapeHtml(workspaceScope)}">${workspaceBadgeLabel}</span>
                     <span class="ct-badge priority-badge priority-${priority}">${priority === 'high' ? '🔴 High' : priority === 'low' ? '🟢 Low' : '🟡 Medium'}</span>
@@ -4458,6 +4515,12 @@ function renderCodingTaskCard(t) {
                     ${Object.entries(STATUS_LABELS).map(([v, l]) =>
                         `<option value="${v}" ${v === status ? 'selected' : ''}>${l}</option>`
                     ).join('')}
+                </select>
+                <select class="ct-inline-select ct-deployed-select" title="Deployment Environment (independent of verification status)">
+                    <option value="" ${!deployedTo ? 'selected' : ''}>🌐 Not Deployed</option>
+                    <option value="local" ${deployedTo === 'local' ? 'selected' : ''}>💻 Local</option>
+                    <option value="dev" ${deployedTo === 'dev' ? 'selected' : ''}>🧪 Dev</option>
+                    <option value="prod" ${deployedTo === 'prod' ? 'selected' : ''}>🚀 Prod</option>
                 </select>
                 <select class="ct-inline-select ct-project-select" title="Project">
                     ${projectTree.map(proj => {
@@ -4534,6 +4597,30 @@ function renderCodingTaskCard(t) {
         updatePromptBtnVisibility(newStatus);
         await updateCodingTaskMeta(t.id, meta);
     });
+
+    // Deployment stage change (independent of verification status)
+    const depSelect = el.querySelector('.ct-deployed-select');
+    if (depSelect) {
+        depSelect.addEventListener('change', async function() {
+            const newDep = this.value || null;
+            ct.deployed_to = newDep;
+            ct.deployed_at = newDep ? new Date().toISOString() : null;
+            const depBadge = el.querySelector('.ct-deployed-badge');
+            if (depBadge) {
+                if (newDep && DEPLOYED_LABELS[newDep]) {
+                    depBadge.className = `ct-badge ct-deployed-badge deployed-${newDep}`;
+                    depBadge.textContent = DEPLOYED_LABELS[newDep];
+                    depBadge.title = `Deployed to ${newDep.toUpperCase()} (${formatCodingTaskDate(ct.deployed_at)})`;
+                } else {
+                    depBadge.className = 'ct-badge ct-deployed-badge hidden';
+                    depBadge.textContent = '';
+                    depBadge.title = 'Deployment stage not set';
+                }
+            }
+            if (typeof renderFeatureBanner === 'function') renderFeatureBanner();
+            await updateCodingTaskMeta(t.id, meta);
+        });
+    }
 
     // Project change
     el.querySelector('.ct-project-select').addEventListener('change', async function() {
@@ -4674,7 +4761,8 @@ function renderCodingTaskCard(t) {
 
     function renderFeatureBanner() {
         if (!targetBanner) return;
-        const featureInfo = resolveFeatureVerificationUrl(t);
+        const rawFeatureInfo = resolveFeatureVerificationUrl(t);
+        const featureInfo = applyDeploymentEnvToFeature(rawFeatureInfo, (ct.deployed_to || '').toLowerCase());
         if (!featureInfo || !featureInfo.url) {
             targetBanner.innerHTML = `
                 <div class="ct-feature-banner-row">
@@ -4700,8 +4788,8 @@ function renderCodingTaskCard(t) {
                 <div class="ct-feature-banner-row">
                     <span class="ct-feature-prompt-label">Feature UI:</span>
                     <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="ct-feature-action-link" title="Open ${escapeHtml(url)}">
-                        <span class="ct-feature-link-icon">🚀</span>
-                        <span class="ct-feature-link-name">${escapeHtml(title)}</span>
+                        <span class="ct-feature-link-icon">${featureInfo.envIcon || '🚀'}</span>
+                        <span class="ct-feature-link-name">${escapeHtml(title)}${featureInfo.envSuffix || ''}</span>
                         <span class="ct-feature-link-arrow">↗</span>
                     </a>
                     ${autoBadge}
@@ -5972,7 +6060,7 @@ document.getElementById('install-close-btn')?.addEventListener('click', () => {
 
 // --- DYNAMIC VERSION ---
 const appScript = document.querySelector('script[src*="app.js"]');
-let versionStr = 'v145';
+let versionStr = 'v146';
 if (appScript) {
     const srcAttr = appScript.getAttribute('src') || appScript.src || '';
     const parts = srcAttr.split('?');
