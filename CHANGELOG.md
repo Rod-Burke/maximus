@@ -6,6 +6,17 @@
 
 This file contains the persistent record of all completed tasks, architectural updates, and styling changes made to the Maximus PWA.
 
+## [v146] - 2026-12-01
+
+### Feature: Coding Tasks Last Modified Date, Deployment Stage Tracking & Env-Aware Feature UI Links
+- **Changes**:
+  - Added a **Last Modified** badge (🕒) to every Coding Task card header and a **Sort: Last Modified** option in \#ct-sort-by\ (\index.html\, \pp.js\, \style.css\) so tasks from the same batch of edits group together immediately.
+  - Decoupled deployment stage (\metadata.coding_task.deployed_to\: \local\ | \dev\ | \prod\ + \deployed_at\) from verification status (eeds_verification\ remains intact until formally verified). Added \💻 Local\, \🧪 Dev\, and \🚀 Prod\ badges on every Coding Task card plus an inline Deployment Environment dropdown in the expanded card.
+  - Updated enderFeatureBanner()\ with \pplyDeploymentEnvToFeature()\ so AirMaria **Feature UI** links dynamically rewrite to \http://airmaria-local.local\, \https://dev.airmaria.com\, or \https://airmaria.com\ (with matching icon & \(Local)\ / \(Dev)\ / \(Prod)\ label) and refresh immediately when the deployment stage changes.
+  - Extended \	asks.py\ with \--deployed-to\ on \status\ and a new \python tasks.py deploy <none|local|dev|prod> <ids...>\ subcommand; updated \GEMINI.md\ and \deploy-to-remote/SKILL.md\ rules.
+
+---
+
 ## [v145] - 2026-11-30
 
 ### Feature: Non-Blocking Background "Improve" Queue for Coding Tasks
