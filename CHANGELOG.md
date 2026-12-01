@@ -6,6 +6,17 @@
 
 This file contains the persistent record of all completed tasks, architectural updates, and styling changes made to the Maximus PWA.
 
+## [v145] - 2026-11-30
+
+### Feature: Non-Blocking Background "Improve" Queue for Coding Tasks
+- **Changes**:
+  - Updated `maximus-pwa/app.js` with an in-memory `ctImproveJobs` queue so clicking **✨ Improve** on any coding task card fires the Gemini `improve_coding_task` request in the background without popping open the blocking Improve dialog, letting the user scroll down and queue multiple tasks in parallel.
+  - Added live state sync (`syncImproveCardUI`) across both the expanded card button (`.ct-btn-improve`) and a compact header status pill (`.ct-improve-pill`) so cards show **Improving...** (with an inline indeterminate `<progress>` spinner), **✨ Review Ready (X/10)** / **✨ Review (X/10)** when ready, or **⚠️ Retry** on error.
+  - Clicking **✨ Review Ready** or the header **✨ Review** pill opens `#improve-ct-dialog` instantaneously with pre-computed Gemini output, clarifications, and readiness score; queued states persist across `loadCodingTasks()` refreshes when submitting other tasks.
+  - Styled loading, ready, and error states plus accessible native `<progress class="loading-spinner">` animations (`conic-gradient`, `mask-image` fallback, `forced-colors`, `prefers-reduced-motion`) in `maximus-pwa/style.css`.
+
+---
+
 ## [v144] - 2026-11-27
 
 ### Feature: Dual-Bucket Private AWS S3 + Gemini Vision OCR Ingestion (Saint Max & M2M Studio)

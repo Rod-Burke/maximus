@@ -3566,7 +3566,8 @@ function setImproveRenderedText(text) {
     ctDom.improveResult.innerHTML = simpleMarkdownToHtml(text);
 }
 
-let ctImproveTaskId = null; // Track which task is being improved
+let ctImproveTaskId = null; // Track which task is currently open in the Improve dialog
+const ctImproveJobs = new Map(); // Background improve jobs: taskId -> { status: 'loading'|'ready'|'error', originalContent, meta, data, error }
 
 // --- DYNAMIC PROJECT ARCHITECTURE ---
 let projectsConfigThoughtId = null;
@@ -4445,6 +4446,7 @@ function renderCodingTaskCard(t) {
                     <span class="ct-badge complexity">⚙️ ${complexity}</span>
                 </div>
             </div>
+            <button type="button" class="ct-improve-pill hidden" title="Background Improve status"></button>
             <button class="ct-action-prompt-btn ${STATUS_GROUPS.antigravGo.includes(status) ? '' : 'hidden'}" title="Copy action prompt for Antigravity">📋 Action</button>
             <button class="ct-ref-btn ${STATUS_GROUPS.antigravGo.includes(status) ? '' : 'margin-left-auto'}" title="Copy task reference">🔗 Ref</button>
         </div>
@@ -4598,11 +4600,36 @@ function renderCodingTaskCard(t) {
         }
     });
 
-    // Improve button
+    // Header Improve status pill (review ready or retry without re-expanding)
+    const improvePill = el.querySelector('.ct-improve-pill');
+    if (improvePill) {
+        improvePill.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const job = ctImproveJobs.get(t.id);
+            if (!job || job.status === 'loading') return;
+            if (job.status === 'ready') {
+                openImproveDialog(t.id, job.originalContent || t.content, job.meta || meta);
+            } else if (job.status === 'error') {
+                const currentText = rawTextarea.classList.contains('hidden') ? renderedDiv.innerText : rawTextarea.value;
+                startBackgroundImprove(t.id, currentText, meta);
+            }
+        });
+    }
+
+    // Improve button (runs in background so user can queue multiple cards; opens dialog immediately when ready)
     el.querySelector('.ct-btn-improve').addEventListener('click', () => {
+        const job = ctImproveJobs.get(t.id);
+        if (job && job.status === 'loading') return;
+        if (job && job.status === 'ready') {
+            openImproveDialog(t.id, job.originalContent || t.content, job.meta || meta);
+            return;
+        }
         const currentText = rawTextarea.classList.contains('hidden') ? renderedDiv.innerText : rawTextarea.value;
-        openImproveDialog(t.id, currentText, meta);
+        startBackgroundImprove(t.id, currentText, meta);
     });
+
+    // Hydrate button & header pill if a background improve job is already running or ready
+    syncImproveCardUI(t.id, el);
 
     // Save button — reads from whichever mode is active
     el.querySelector('.ct-btn-save').addEventListener('click', async () => {
@@ -4612,6 +4639,10 @@ function renderCodingTaskCard(t) {
         t.content = newContent;
         savedContent = newContent;
         isDirty = false;
+        if (ctImproveJobs.has(t.id)) {
+            ctImproveJobs.delete(t.id);
+            syncImproveCardUI(t.id, el);
+        }
         await saveCodingTaskDescription(t.id, newContent, el);
         // Re-render rich preview with clean markdown
         renderedDiv.innerHTML = simpleMarkdownToHtml(newContent);
@@ -5309,7 +5340,140 @@ function collectClarificationAnswers() {
     return answers.length > 0 ? answers.join('\n\n') : '';
 }
 
-// --- IMPROVE DIALOG ---
+// --- IMPROVE DIALOG & BACKGROUND QUEUE ---
+
+function syncImproveCardUI(taskId, cardEl = null) {
+    const card = cardEl || (ctDom.list ? ctDom.list.querySelector(`.ct-card[data-id="${taskId}"]`) : null);
+    if (!card) return;
+    const btn = card.querySelector('.ct-btn-improve');
+    const pill = card.querySelector('.ct-improve-pill');
+    const job = ctImproveJobs.get(taskId);
+
+    if (!job) {
+        if (btn) {
+            btn.classList.remove('is-loading', 'is-ready', 'is-error');
+            btn.disabled = false;
+            btn.removeAttribute('aria-busy');
+            btn.textContent = '✨ Improve';
+        }
+        if (pill) {
+            pill.classList.add('hidden');
+            pill.classList.remove('is-loading', 'is-ready', 'is-error');
+            pill.disabled = false;
+            pill.textContent = '';
+        }
+        return;
+    }
+
+    if (job.status === 'loading') {
+        if (btn) {
+            btn.classList.remove('is-ready', 'is-error');
+            btn.classList.add('is-loading');
+            btn.disabled = true;
+            btn.setAttribute('aria-busy', 'true');
+            btn.innerHTML = '<progress aria-label="Improving task" class="loading-spinner ct-inline-spinner"></progress> Improving...';
+        }
+        if (pill) {
+            pill.classList.remove('hidden', 'is-ready', 'is-error');
+            pill.classList.add('is-loading');
+            pill.disabled = true;
+            pill.title = 'Improving in background...';
+            pill.innerHTML = '<progress aria-label="Improving task" class="loading-spinner ct-inline-spinner"></progress> Improving...';
+        }
+    } else if (job.status === 'ready') {
+        const score = job.data?.readiness_score;
+        const scoreSuffix = score ? ` (${score}/10)` : '';
+        if (btn) {
+            btn.classList.remove('is-loading', 'is-error');
+            btn.classList.add('is-ready');
+            btn.disabled = false;
+            btn.removeAttribute('aria-busy');
+            btn.textContent = `✨ Review Ready${scoreSuffix}`;
+        }
+        if (pill) {
+            pill.classList.remove('hidden', 'is-loading', 'is-error');
+            pill.classList.add('is-ready');
+            pill.disabled = false;
+            pill.title = 'Gemini improvement ready — click to review';
+            pill.textContent = `✨ Review${scoreSuffix}`;
+        }
+    } else if (job.status === 'error') {
+        if (btn) {
+            btn.classList.remove('is-loading', 'is-ready');
+            btn.classList.add('is-error');
+            btn.disabled = false;
+            btn.removeAttribute('aria-busy');
+            btn.textContent = '⚠️ Retry Improve';
+        }
+        if (pill) {
+            pill.classList.remove('hidden', 'is-loading', 'is-ready');
+            pill.classList.add('is-error');
+            pill.disabled = false;
+            pill.title = 'Improve failed — click to retry';
+            pill.textContent = '⚠️ Retry';
+        }
+    }
+}
+
+function populateImproveDialogFromData(originalContent, data) {
+    ctDom.improveOriginal.innerHTML = simpleMarkdownToHtml(originalContent);
+    setImproveRenderedText(data.improved_text || originalContent);
+    ctDom.improveResult.contentEditable = 'true';
+    ctDom.improveSuggestionsList.innerHTML = '';
+    renderInteractiveSuggestions(data.suggestions || []);
+    const score = data.readiness_score || 5;
+    updateReadinessUI(score, data.readiness_notes || '');
+}
+
+async function startBackgroundImprove(taskId, content, meta) {
+    ctImproveJobs.set(taskId, {
+        status: 'loading',
+        originalContent: content,
+        meta,
+        data: null,
+        error: null
+    });
+    syncImproveCardUI(taskId);
+
+    try {
+        const res = await fetch(CONFIG.MANAGE_ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-brain-key': CONFIG.KEY },
+            body: JSON.stringify({ action: 'improve_coding_task', content })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        ctImproveJobs.set(taskId, {
+            status: 'ready',
+            originalContent: content,
+            meta,
+            data,
+            error: null
+        });
+        syncImproveCardUI(taskId);
+
+        // If user opened the Improve dialog for this task while it was cooking, hydrate it live
+        if (ctImproveTaskId === taskId && !ctDom.improveDialog.classList.contains('hidden')) {
+            populateImproveDialogFromData(content, data);
+        }
+    } catch (e) {
+        console.error('Improve error:', e);
+        ctImproveJobs.set(taskId, {
+            status: 'error',
+            originalContent: content,
+            meta,
+            data: null,
+            error: e.message || 'Improve failed'
+        });
+        syncImproveCardUI(taskId);
+
+        if (ctImproveTaskId === taskId && !ctDom.improveDialog.classList.contains('hidden')) {
+            setImproveRenderedText(content);
+            ctDom.improveResult.contentEditable = 'true';
+        }
+    }
+}
 
 async function openImproveDialog(taskId, content, meta) {
     ctImproveTaskId = taskId;
@@ -5322,33 +5486,18 @@ async function openImproveDialog(taskId, content, meta) {
     ctDom.readinessNotes.textContent = '';
     ctDom.improveDialog.classList.remove('hidden');
 
-    // Call LLM
+    const existingJob = ctImproveJobs.get(taskId);
+    if (existingJob && existingJob.status === 'ready' && existingJob.data) {
+        populateImproveDialogFromData(existingJob.originalContent || content, existingJob.data);
+        return;
+    }
+
+    // Show loading spinner while waiting on in-flight or newly started job
     ctDom.improveResult.innerHTML = '<div class="ct-loading"><div class="ct-spinner"></div>Improving with Gemini...</div>';
     ctDom.improveResult.contentEditable = 'false';
 
-    try {
-        const res = await fetch(CONFIG.MANAGE_ENDPOINT, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-brain-key': CONFIG.KEY },
-            body: JSON.stringify({ action: 'improve_coding_task', content })
-        });
-        const data = await res.json();
-
-        setImproveRenderedText(data.improved_text || content);
-        ctDom.improveResult.contentEditable = 'true';
-
-        // Suggestions
-        ctDom.improveSuggestionsList.innerHTML = '';
-        renderInteractiveSuggestions(data.suggestions || []);
-
-        // Readiness
-        const score = data.readiness_score || 5;
-        updateReadinessUI(score, data.readiness_notes || '');
-
-    } catch (e) {
-        setImproveRenderedText(content);
-        ctDom.improveResult.contentEditable = 'true';
-        console.error('Improve error:', e);
+    if (!existingJob || existingJob.status !== 'loading') {
+        startBackgroundImprove(taskId, content, meta);
     }
 }
 
@@ -5396,6 +5545,18 @@ ctDom.improveAgainBtn.addEventListener('click', async () => {
         renderInteractiveSuggestions(data.suggestions || []);
 
         updateReadinessUI(data.readiness_score || 5, data.readiness_notes || '');
+
+        if (ctImproveTaskId) {
+            const prevJob = ctImproveJobs.get(ctImproveTaskId);
+            ctImproveJobs.set(ctImproveTaskId, {
+                status: 'ready',
+                originalContent: combinedContent,
+                meta: prevJob?.meta || null,
+                data,
+                error: null
+            });
+            syncImproveCardUI(ctImproveTaskId);
+        }
     } catch (e) {
         setImproveRenderedText(combinedContent);
         ctDom.improveResult.contentEditable = 'true';
@@ -5442,6 +5603,7 @@ ctDom.improveSubmitBtn.addEventListener('click', async () => {
             })
         });
 
+        ctImproveJobs.delete(ctImproveTaskId);
         ctDom.improveDialog.classList.add('hidden');
         ctImproveTaskId = null;
         loadCodingTasks(); // Refresh the list
@@ -5810,7 +5972,7 @@ document.getElementById('install-close-btn')?.addEventListener('click', () => {
 
 // --- DYNAMIC VERSION ---
 const appScript = document.querySelector('script[src*="app.js"]');
-let versionStr = 'v144';
+let versionStr = 'v145';
 if (appScript) {
     const srcAttr = appScript.getAttribute('src') || appScript.src || '';
     const parts = srcAttr.split('?');
