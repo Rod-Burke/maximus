@@ -3820,7 +3820,7 @@ function populateProjectDropdowns(selectedKey) {
             const projDesc = escapeHtml(proj.desc || '');
             if (proj.subprojects && proj.subprojects.length > 0) {
                 html += `<optgroup label="${proj.name}">`;
-                html += `<option value="${proj.key}" title="${projDesc}">${proj.name} (Main)</option>`;
+                html += `<option value="${proj.key}" title="${projDesc}">${proj.name} (All)</option>`;
                 proj.subprojects.forEach(sub => {
                     const subDesc = escapeHtml(sub.desc || '');
                     html += `<option value="${sub.key}" title="${subDesc}">${sub.name}</option>`;
@@ -6060,7 +6060,7 @@ document.getElementById('install-close-btn')?.addEventListener('click', () => {
 
 // --- DYNAMIC VERSION ---
 const appScript = document.querySelector('script[src*="app.js"]');
-let versionStr = 'v146';
+let versionStr = 'v147';
 if (appScript) {
     const srcAttr = appScript.getAttribute('src') || appScript.src || '';
     const parts = srcAttr.split('?');

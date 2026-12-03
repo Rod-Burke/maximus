@@ -6,6 +6,15 @@
 
 This file contains the persistent record of all completed tasks, architectural updates, and styling changes made to the Maximus PWA.
 
+## [v147] - 2026-12-03
+
+### UI Polish: Coding Tasks Filter Dropdown `(All)` Label
+- **Changes**:
+  - Updated top-level parent project options in the Coding Tasks filter dropdown (`#ct-filter-project` in `app.js`) from `<Project> (Main)` to `<Project> (All)` (e.g., `Chat Ops (All)`, `Maximus Core (All)`) to accurately reflect that selecting a parent project displays tasks across the parent and all of its subtopics.
+  - Preserved `(Main)` on task-assignment dropdowns (add task, convert modal, and inline task card selector).
+
+---
+
 ## [v146] - 2026-12-01
 
 ### Feature: Coding Tasks Last Modified Date, Deployment Stage Tracking & Env-Aware Feature UI Links
