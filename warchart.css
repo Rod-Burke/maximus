@@ -3195,3 +3195,105 @@ dialog.wc-m2m-dialog {
     font-size: 0.74rem;
     color: var(--wc-text-muted);
 }
+
+.wc-swap-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.wc-swap-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+}
+
+.wc-own-conflicts-details {
+    margin-top: 6px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.45);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.wc-own-conflicts-details summary {
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--wc-text-muted);
+}
+
+.wc-own-conflicts-list {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 0.76rem;
+    color: var(--wc-text-muted);
+}
+
+/* Google Calendar Event Inspector Dialog */
+.wc-gcal-event-dialog {
+    width: min(520px, 92vw);
+}
+
+.wc-gcal-ev-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.wc-gcal-ev-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.84rem;
+    color: var(--wc-text);
+}
+
+.wc-gcal-ev-meta-sub {
+    font-size: 0.76rem;
+    color: var(--wc-text-muted);
+}
+
+.wc-gcal-ev-desc {
+    padding: 8px 10px;
+    border-radius: 7px;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    font-size: 0.78rem;
+    color: #cbd5e1;
+    white-space: pre-wrap;
+    max-height: 160px;
+    overflow-y: auto;
+}
+
+.wc-gcal-ev-status-note {
+    font-size: 0.78rem;
+    color: #cbd5e1;
+    padding: 8px 10px;
+    border-radius: 7px;
+    background: rgba(59, 130, 246, 0.12);
+    border: 1px solid rgba(96, 165, 250, 0.25);
+}
+
+.wc-gcal-ev-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.wc-gcal-block {
+    cursor: pointer;
+}
+
+.wc-gcal-block.is-ignored {
+    opacity: 0.42;
+    text-decoration: line-through;
+}

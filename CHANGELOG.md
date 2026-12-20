@@ -6,6 +6,16 @@
 
 This file contains the persistent record of all completed tasks, architectural updates, and styling changes made to the Maximus PWA.
 
+## [v150] - 2026-12-20
+
+### Feature: Clickable Event Busy/Free Inspector, Shorter Friary-Only Conflict Review & 1-Click M2M Swaps
+- **Changes**:
+  - **Clickable Google Calendar Event Inspector (`#wc-gcal-event-dialog` in `warchart.html`, `warchart.css`, `warchart.js`)**: Clicking any Google Calendar event in the Hourly Calendar opens a details modal showing full title, time, source calendar, description, direct "Open in Google Calendar ↗" link, direct **Mark as Busy / Mark as Free** Google Calendar write toggle (for writable calendars via `sync-google` `set_event_transparency`), and **Not Mine (I'm Free)** / **Treat as Busy for Me** (`horariumForceBusyEventIds`) overrides for shared Friary calendar events.
+  - **Shorter, Smarter Conflict Review**: Restricts `"Not Mine (I'm Free)"` strictly to non-primary/Friary calendars (never prompting on your own primary `apostolate@airmaria.com` calendar) and collapses own-calendar skips into a tidy `<details>` summary.
+  - **1-Click Mary to the Moon Swap Proposals (`apply_horarium_swap` in `sync-google/index.ts`)**: When M2M is blocked out of its morning slot, automatically checks whether trading `2:00–3:30 PM` (Siesta + Improve Live Stream) or `6:30–8:00 PM` (Evening Wind-Down) opens a clean 90-minute slot and offers 1-click **`✓ Approve Swap`** buttons.
+
+---
+
 ## [v149] - 2026-12-20
 
 ### Polish & Fix: Hourly Calendar Side-by-Side Overlap Layout, Vertical Zoom & Rate-Limit Pacing

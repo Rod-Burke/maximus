@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="warchart.css?v=149">
+    <link rel="stylesheet" href="warchart.css?v=150">
 </head>
 <body>
     <!-- Login Dialog (shown only when unauthenticated) -->
@@ -48,7 +48,7 @@
                 <div class="wc-brand">
                     <span class="wc-logo-sym" aria-hidden="true">✞</span>
                     <h1>War Chart</h1>
-                    <span id="wc-version-badge" class="wc-version-badge" title="Maximus War Chart version">v149</span>
+                    <span id="wc-version-badge" class="wc-version-badge" title="Maximus War Chart version">v150</span>
                 </div>
 
                 <!-- Board Switcher: Life War Chart <-> M2M Studio -->
@@ -759,7 +759,7 @@
 
         <div class="wc-dialog-footer">
             <div class="wc-dialog-footer-left">
-                <span class="wc-conflicts-foot-note">Clicking <strong>I'm Free (Not Mine)</strong> remembers that Friary event and immediately packs over it.</span>
+                <span class="wc-conflicts-foot-note">Only events from <strong>other/Friary calendars</strong> ask "Not Mine (I'm Free)".</span>
             </div>
             <div class="wc-dialog-footer-right">
                 <button type="button" id="wc-conflicts-done-btn" class="wc-btn wc-btn-primary">Done</button>
@@ -767,7 +767,39 @@
         </div>
     </dialog>
 
-    <script src="media-capture.js?v=149"></script>
-    <script src="warchart.js?v=149"></script>
+    <!-- Google Calendar Event Inspector & Free/Busy Control Modal -->
+    <dialog id="wc-gcal-event-dialog" class="wc-dialog wc-gcal-event-dialog" closedby="any" aria-labelledby="wc-gcal-ev-title">
+        <div class="wc-dialog-header">
+            <div class="wc-dialog-title-group">
+                <span aria-hidden="true">📅</span>
+                <h2 id="wc-gcal-ev-title">Calendar Event</h2>
+            </div>
+            <button type="button" id="wc-gcal-ev-close" class="wc-icon-btn" aria-label="Close event details">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+
+        <div class="wc-dialog-body wc-gcal-ev-body">
+            <div id="wc-gcal-ev-meta" class="wc-gcal-ev-meta"></div>
+            <div id="wc-gcal-ev-desc" class="wc-gcal-ev-desc" hidden></div>
+            <div id="wc-gcal-ev-status-note" class="wc-gcal-ev-status-note"></div>
+            <div id="wc-gcal-ev-actions" class="wc-gcal-ev-actions"></div>
+        </div>
+
+        <div class="wc-dialog-footer">
+            <div class="wc-dialog-footer-left">
+                <a id="wc-gcal-ev-open-link" class="wc-btn wc-btn-ghost wc-btn-xs" target="_blank" rel="noopener noreferrer" hidden>Open in Google Calendar ↗</a>
+            </div>
+            <div class="wc-dialog-footer-right">
+                <button type="button" id="wc-gcal-ev-done" class="wc-btn wc-btn-primary">Done</button>
+            </div>
+        </div>
+    </dialog>
+
+    <script src="media-capture.js?v=150"></script>
+    <script src="warchart.js?v=150"></script>
 </body>
 </html>
