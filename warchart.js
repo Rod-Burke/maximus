@@ -123,6 +123,306 @@ const CODING_STATUS_LABELS = {
     done: 'Done'
 };
 
+// --- PHASE 2.5: DEFAULT HORARIUM SEED (Locked b4533a1d + Sunday Rest + Mon-Wed Homily Split) ---
+function createDefaultHorariumBlocks() {
+    return [
+        {
+            id: 'exercise_walk',
+            emoji: '🏋️',
+            title: 'Exercise Arms + Morning Walk',
+            startTime: '06:15',
+            endTime: '06:45',
+            days: [0, 1, 2, 3, 4, 5, 6],
+            frequency: 'weekly',
+            enabled: true,
+            isAnchor: false,
+            conflictPolicy: 'skip',
+            flexMinTime: '06:00',
+            flexMaxTime: '07:00',
+            transparency: 'opaque',
+            color: '#10b981',
+            notes: 'Protected dopamine ignition right after 5:00–6:15 AM Morning Prayer & Meditation.'
+        },
+        {
+            id: 'friary_mass_breakfast',
+            emoji: '⛪',
+            title: 'Mass, Rosary, Breakfast',
+            startTime: '06:45',
+            endTime: '08:30',
+            days: [0, 1, 2, 3, 4, 5, 6],
+            frequency: 'weekly',
+            enabled: false,
+            isAnchor: true,
+            conflictPolicy: 'skip',
+            flexMinTime: '06:45',
+            flexMaxTime: '08:45',
+            transparency: 'opaque',
+            color: '#64748b',
+            notes: 'Fixed Friary Anchor (disabled by default if already on your Friary Google Calendar).'
+        },
+        {
+            id: 'homily_stream_mon_wed',
+            emoji: '🎥',
+            title: 'Publish Homily (AirMaria & YouTube) + Stream Check',
+            startTime: '08:30',
+            endTime: '09:00',
+            days: [1, 2, 3],
+            frequency: 'weekly',
+            enabled: true,
+            isAnchor: false,
+            conflictPolicy: 'skip',
+            flexMinTime: '08:30',
+            flexMaxTime: '09:30',
+            transparency: 'opaque',
+            color: '#3b82f6',
+            notes: 'Mon–Wed homily publishing ASAP. Habit-stack: pop 1 MiniDV tape into FireWire deck & press capture.'
+        },
+        {
+            id: 'stream_check_thu_sat',
+            emoji: '🎥',
+            title: 'Quick Stream Check',
+            startTime: '08:30',
+            endTime: '08:45',
+            days: [4, 5, 6],
+            frequency: 'weekly',
+            enabled: true,
+            isAnchor: false,
+            conflictPolicy: 'skip',
+            flexMinTime: '08:30',
+            flexMaxTime: '09:00',
+            transparency: 'opaque',
+            color: '#3b82f6',
+            notes: 'Short live stream check on non-homily days. Habit-stack: pop 1 MiniDV tape in.'
+        },
+        {
+            id: 'birdseye_mon_wed',
+            emoji: '🦅',
+            title: "Daily Bird's-Eye Schedule Check",
+            startTime: '09:00',
+            endTime: '09:15',
+            days: [1, 2, 3],
+            frequency: 'weekly',
+            enabled: true,
+            isAnchor: false,
+            conflictPolicy: 'shift',
+            flexMinTime: '08:45',
+            flexMaxTime: '09:45',
+            transparency: 'opaque',
+            color: '#f59e0b',
+            notes: 'Central launchpad: review War Chart Hourly Calendar & lock today’s 1-2-3 priorities.'
+        },
+        {
+            id: 'birdseye_thu_sat',
+            emoji: '🦅',
+            title: "Daily Bird's-Eye Schedule Check",
+            startTime: '08:45',
+            endTime: '09:00',
+            days: [4, 5, 6],
+            frequency: 'weekly',
+            enabled: true,
+            isAnchor: false,
+            conflictPolicy: 'shift',
+            flexMinTime: '08:30',
+            flexMaxTime: '09:30',
+            transparency: 'opaque',
+            color: '#f59e0b',
+            notes: 'Early launchpad on non-homily days: review War Chart & lock today’s 1-2-3 priorities.'
+        },
+        {
+            id: 'morning_admin_mon_wed',
+            emoji: '📋',
+            title: 'Morning Batched Admin / Urgent Tasks / AirMaria Ops',
+            startTime: '09:15',
+            endTime: '10:30',
+            days: [1, 2, 3],
+            frequency: 'weekly',
+            enabled: true,
+            isAnchor: false,
+            conflictPolicy: 'shift',
+            flexMinTime: '09:00',
+            flexMaxTime: '10:30',
+            transparency: 'opaque',
+            color: '#06b6d4',
+            notes: 'Sort top 3–5 sequential cards in 1 War Chart column so dependencies stay ordered without overwhelm.'
+        },
+        {
+            id: 'morning_admin_thu_sat',
+            emoji: '📋',
+            title: 'Morning Batched Admin / Urgent Tasks / AirMaria Ops',
+            startTime: '09:00',
+            endTime: '10:30',
+            days: [4, 5, 6],
+            frequency: 'weekly',
+            enabled: true,
+            isAnchor: false,
+            conflictPolicy: 'shift',
+            flexMinTime: '08:45',
+            flexMaxTime: '10:30',
+            transparency: 'opaque',
+            color: '#06b6d4',
+            notes: 'Sort top 3–5 sequential cards in 1 War Chart column so dependencies stay ordered without overwhelm.'
+        },
+        {
+            id: 'm2m_deep_block',
+            emoji: '🥇',
+            title: 'Mary to the Moon — Protected Deep Block',
+            startTime: '10:30',
+            endTime: '12:00',
+            days: [1, 2, 3, 4, 5, 6],
+            frequency: 'weekly',
+            enabled: true,
+            isAnchor: false,
+            conflictPolicy: 'shift',
+            flexMinTime: '09:30',
+            flexMaxTime: '17:30',
+            transparency: 'opaque',
+            color: '#eab308',
+            notes: '90-min protected peak brain block (Mon–Sat; off Sunday). If missed due to conflict, add 2–3 hrs catch-up next open day.'
+        },
+        {
+            id: 'cook_lunch',
+            emoji: '🍳',
+            title: 'Cook Lunch',
+            startTime: '12:00',
+            endTime: '12:45',
+            days: [2, 4],
+            frequency: 'weekly',
+            enabled: true,
+            isAnchor: false,
+            conflictPolicy: 'skip',
+            flexMinTime: '11:45',
+            flexMaxTime: '12:45',
+            transparency: 'opaque',
+            color: '#f97316',
+            notes: 'Tue & Thu cooking turn.'
+        },
+        {
+            id: 'friary_lunch',
+            emoji: '🙏',
+            title: 'Prayer, Lunch, Dishes',
+            startTime: '12:45',
+            endTime: '14:00',
+            days: [0, 1, 2, 3, 4, 5, 6],
+            frequency: 'weekly',
+            enabled: false,
+            isAnchor: true,
+            conflictPolicy: 'skip',
+            flexMinTime: '12:45',
+            flexMaxTime: '14:00',
+            transparency: 'opaque',
+            color: '#64748b',
+            notes: 'Fixed Friary Anchor (disabled by default if already on your Friary Google Calendar).'
+        },
+        {
+            id: 'siesta_nap',
+            emoji: '😌',
+            title: 'Post-Lunch Siesta Nap (+ Early-Wake Flex)',
+            startTime: '14:00',
+            endTime: '15:00',
+            days: [0, 1, 2, 3, 4, 5, 6],
+            frequency: 'weekly',
+            enabled: true,
+            isAnchor: false,
+            conflictPolicy: 'skip',
+            flexMinTime: '14:00',
+            flexMaxTime: '15:15',
+            transparency: 'opaque',
+            color: '#8b5cf6',
+            notes: 'Protected rest (30–90 min). If waking early, pull strictly from low-friction Fill-In/Admin tasks.'
+        },
+        {
+            id: 'improve_livestream',
+            emoji: '🎛️',
+            title: 'Improve Live Stream / AirMaria Graphics & ChatOps',
+            startTime: '15:00',
+            endTime: '15:30',
+            days: [1, 2, 3, 4, 5, 6],
+            frequency: 'weekly',
+            enabled: true,
+            isAnchor: false,
+            conflictPolicy: 'skip',
+            flexMinTime: '15:00',
+            flexMaxTime: '15:45',
+            transparency: 'opaque',
+            color: '#ec4899',
+            notes: 'Dedicated 30-min daily technical/graphics improvement slot before Holy Hour.'
+        },
+        {
+            id: 'friary_holy_hour',
+            emoji: '✝️',
+            title: 'Holy Hour / Afternoon Prayer / Vespers',
+            startTime: '15:45',
+            endTime: '17:30',
+            days: [0, 1, 2, 3, 4, 5, 6],
+            frequency: 'weekly',
+            enabled: false,
+            isAnchor: true,
+            conflictPolicy: 'skip',
+            flexMinTime: '15:45',
+            flexMaxTime: '17:30',
+            transparency: 'opaque',
+            color: '#64748b',
+            notes: 'Fixed Friary Anchor (disabled by default if already on your Friary Google Calendar).'
+        },
+        {
+            id: 'check_8212_mail',
+            emoji: '✉️',
+            title: 'Check 8212 Mail',
+            startTime: '17:30',
+            endTime: '18:00',
+            days: [1, 2, 3, 4, 5, 6],
+            frequency: 'weekly',
+            enabled: true,
+            isAnchor: false,
+            conflictPolicy: 'shift',
+            flexMinTime: '17:00',
+            flexMaxTime: '18:30',
+            transparency: 'opaque',
+            color: '#14b8a6',
+            notes: 'Mon–Sat street mailbox walk (off Sundays).'
+        },
+        {
+            id: 'evening_winddown',
+            emoji: '🎨',
+            title: 'Evening Wind-Down (Homily Art & M2M Voice Dump)',
+            startTime: '18:30',
+            endTime: '19:30',
+            days: [0, 1, 2, 3, 4, 5, 6],
+            frequency: 'weekly',
+            enabled: true,
+            isAnchor: false,
+            conflictPolicy: 'shift',
+            flexMinTime: '18:30',
+            flexMaxTime: '21:00',
+            transparency: 'transparent',
+            color: '#a855f7',
+            notes: 'Low-stress creative prep & voice brain-dumps. Auto-shifts to 7:00–8:00 PM on Feast Days/Solemnities with 6–7 PM Recreation.'
+        },
+        {
+            id: 'review_expenses_monthly',
+            emoji: '💳',
+            title: 'Review Expenses (Monthly)',
+            startTime: '09:35',
+            endTime: '10:05',
+            days: [1],
+            frequency: 'monthly_first',
+            enabled: true,
+            isAnchor: false,
+            conflictPolicy: 'shift',
+            flexMinTime: '08:30',
+            flexMaxTime: '18:00',
+            transparency: 'opaque',
+            color: '#f43f5e',
+            notes: '1x/month expense check (1st Monday of the month).'
+        }
+    ];
+}
+
+const DEFAULT_HORARIUM_SETTINGS = {
+    horizonDays: 14,
+    targetCalendarId: 'primary'
+};
+
 // --- APPLICATION STATE ---
 const state = {
     activeBoard: 'life',       // 'life' | 'm2m'
@@ -142,8 +442,14 @@ const state = {
         m2mViewMode: 'warchart',   // 'warchart' | 'kanban'
         m2mSeries: M2M_SUBSERIES.map(s => ({ ...s })),
         m2mSeriesOrder: M2M_SUBSERIES.map(s => s.key),
-        m2mAutoRotate: true
+        m2mAutoRotate: true,
+        horariumBlocks: createDefaultHorariumBlocks(),
+        horariumSettings: { ...DEFAULT_HORARIUM_SETTINGS },
+        horariumIgnoredEventIds: []
     },
+    horariumPacking: false,
+    horariumDraftBlocks: [],
+    lastPackResult: null,
     triageMode: false,
     triageLastDropped: new Map(), // tileKey -> { taskId, title, kind, prevMeta }
     editingM2mSeriesKey: null,
@@ -223,6 +529,32 @@ const dom = {
     calGrid: document.getElementById('wc-cal-grid'),
     calHourly: document.getElementById('wc-cal-hourly'),
     calResizer: document.getElementById('wc-cal-resizer'),
+
+    // Horarium Controls & Dialogs
+    horariumPackBtn: document.getElementById('wc-horarium-pack-btn'),
+    horariumEditBtn: document.getElementById('wc-horarium-edit-btn'),
+    horariumDialog: document.getElementById('wc-horarium-dialog'),
+    horariumClose: document.getElementById('wc-horarium-close'),
+    horariumCalSelect: document.getElementById('wc-horarium-cal-select'),
+    horariumHorizonSelect: document.getElementById('wc-horarium-horizon-select'),
+    horariumIgnoredCount: document.getElementById('wc-horarium-ignored-count'),
+    horariumClearIgnoredBtn: document.getElementById('wc-horarium-clear-ignored-btn'),
+    horariumList: document.getElementById('wc-horarium-list'),
+    horariumAddBtn: document.getElementById('wc-horarium-add-btn'),
+    horariumResetBtn: document.getElementById('wc-horarium-reset-btn'),
+    horariumClearRangeBtn: document.getElementById('wc-horarium-clear-range-btn'),
+    horariumCancelBtn: document.getElementById('wc-horarium-cancel-btn'),
+    horariumSaveBtn: document.getElementById('wc-horarium-save-btn'),
+    horariumSavePackBtn: document.getElementById('wc-horarium-save-pack-btn'),
+
+    // Horarium Conflict Review Dialog
+    conflictsDialog: document.getElementById('wc-horarium-conflicts-dialog'),
+    conflictsClose: document.getElementById('wc-conflicts-close'),
+    conflictsStats: document.getElementById('wc-conflicts-stats'),
+    conflictsCatchup: document.getElementById('wc-conflicts-catchup'),
+    conflictsList: document.getElementById('wc-conflicts-list'),
+    shiftedList: document.getElementById('wc-shifted-list'),
+    conflictsDoneBtn: document.getElementById('wc-conflicts-done-btn'),
 
     // Board
     boardViewport: document.getElementById('wc-board-viewport'),
@@ -757,7 +1089,17 @@ async function loadAllData() {
                 m2mSeriesOrder: normalizeM2mSeries(wcConfigThought.metadata.m2mSeries, wcConfigThought.metadata.m2mSeriesOrder).map(s => s.key),
                 m2mAutoRotate: wcConfigThought.metadata.m2mAutoRotate !== undefined
                     ? Boolean(wcConfigThought.metadata.m2mAutoRotate)
-                    : true
+                    : true,
+                horariumBlocks: Array.isArray(wcConfigThought.metadata.horariumBlocks) && wcConfigThought.metadata.horariumBlocks.length > 0
+                    ? wcConfigThought.metadata.horariumBlocks
+                    : createDefaultHorariumBlocks(),
+                horariumSettings: {
+                    ...DEFAULT_HORARIUM_SETTINGS,
+                    ...(wcConfigThought.metadata.horariumSettings || {})
+                },
+                horariumIgnoredEventIds: Array.isArray(wcConfigThought.metadata.horariumIgnoredEventIds)
+                    ? wcConfigThought.metadata.horariumIgnoredEventIds
+                    : []
             };
             const existingKeys = new Set(state.boardConfig.columns.map(c => c.key));
             let changed = false;
@@ -800,7 +1142,10 @@ async function loadAllData() {
                 m2mViewMode: 'warchart',
                 m2mSeries: M2M_SUBSERIES.map(s => ({ ...s })),
                 m2mSeriesOrder: M2M_SUBSERIES.map(s => s.key),
-                m2mAutoRotate: true
+                m2mAutoRotate: true,
+                horariumBlocks: createDefaultHorariumBlocks(),
+                horariumSettings: { ...DEFAULT_HORARIUM_SETTINGS },
+                horariumIgnoredEventIds: []
             };
             await saveBoardConfig();
         }
@@ -842,7 +1187,10 @@ async function saveBoardConfig() {
         m2mViewMode: state.boardConfig.m2mViewMode,
         m2mSeries: state.boardConfig.m2mSeries,
         m2mSeriesOrder: (state.boardConfig.m2mSeries || M2M_SUBSERIES).map(s => s.key),
-        m2mAutoRotate: state.boardConfig.m2mAutoRotate
+        m2mAutoRotate: state.boardConfig.m2mAutoRotate,
+        horariumBlocks: state.boardConfig.horariumBlocks,
+        horariumSettings: state.boardConfig.horariumSettings,
+        horariumIgnoredEventIds: state.boardConfig.horariumIgnoredEventIds || []
     };
 
     const req = state.configThoughtId
@@ -1034,6 +1382,7 @@ function applyBoardModeUI() {
     document.querySelectorAll('[data-cal-mode]').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.calMode === state.boardConfig.calendarMode);
     });
+    syncHorariumHorizonUI();
     if (dom.calHintText) {
         dom.calHintText.textContent = isHourly
             ? 'Drag cards onto any 30-min slot to time-block · Drag bottom edge to resize · Free events flow in parallel'
@@ -1592,15 +1941,23 @@ function renderHourlyCalendar() {
             const topPx = ((clampedStart - HOURLY_START_HOUR * 60) / 60) * HOUR_HEIGHT_PX;
             const heightPx = Math.max(18, ((clampedEnd - clampedStart) / 60) * HOUR_HEIGHT_PX);
             const isFree = ev.transparency === 'free';
+            const isHorarium = ev.maximusKind === 'horarium_block';
 
             const block = document.createElement('div');
-            block.className = `wc-gcal-block${isFree ? ' is-free' : ''}`;
+            block.className = `wc-gcal-block${isFree ? ' is-free' : ''}${isHorarium ? ' is-horarium' : ''}`;
             block.style.top = `${topPx}px`;
             block.style.height = `${heightPx}px`;
-            block.style.setProperty('--ev-color', ev.calendarColor || '#3b82f6');
+            block.style.setProperty('--ev-color', isHorarium ? '#10b981' : (ev.calendarColor || '#3b82f6'));
             const timeTxt = format12HourTime(minutesToTimeStr(ev.startMins));
-            block.innerHTML = `<span class="wc-gcal-block-time">${escapeHtml(timeTxt)}</span>${escapeHtml(ev.summary)}${isFree ? '<span class="wc-gcal-free-tag">Free</span>' : ''}`;
-            block.title = `${ev.summary}\n${timeTxt} – ${format12HourTime(minutesToTimeStr(ev.endMins))}\nCalendar: ${ev.calendarName}${isFree ? ' (Free — flows in parallel)' : ' (Busy)'}`;
+            const prefix = isHorarium ? '🔄 ' : '';
+            const tagHtml = isHorarium
+                ? '<span class="wc-gcal-horarium-tag">Horarium</span>'
+                : (isFree ? '<span class="wc-gcal-free-tag">Free</span>' : '');
+            block.innerHTML = `<span class="wc-gcal-block-time">${escapeHtml(timeTxt)}</span>${prefix}${escapeHtml(ev.summary)}${tagHtml}`;
+            block.title = `${ev.summary}\n${timeTxt} – ${format12HourTime(minutesToTimeStr(ev.endMins))}\nCalendar: ${ev.calendarName}${isHorarium ? ' (Horarium Auto-Block — click to edit rules)' : (isFree ? ' (Free — flows in parallel)' : ' (Busy)')}`;
+            if (isHorarium) {
+                block.addEventListener('click', () => openHorariumDialog());
+            }
             colEl.appendChild(block);
         }
 
@@ -4813,6 +5170,7 @@ window.addEventListener('dragend', () => {
 
 // --- BOOTSTRAP ---
 initM2mMediaGallery();
+initHorariumUI();
 populateM2mDropdowns();
 setupDialogLightDismissFallback();
 if (initAuth()) {
@@ -4985,4 +5343,524 @@ function initM2mMediaGallery() {
             handleFiles(imgFiles);
         }
     });
+}
+
+// ============================================================
+// PHASE 2.5: NATIVE HORARIUM AUTO-PACKER CONTROLLER
+// ============================================================
+function syncHorariumHorizonUI() {
+    const days = Number(state.boardConfig.horariumSettings?.horizonDays) === 7 ? 7 : 14;
+    document.querySelectorAll('[data-horarium-days]').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.horariumDays) === days);
+    });
+    if (dom.horariumHorizonSelect) {
+        dom.horariumHorizonSelect.value = String(days);
+    }
+}
+
+function populateHorariumTargetCalendars() {
+    if (!dom.horariumCalSelect) return;
+    const savedId = state.boardConfig.horariumSettings?.targetCalendarId || 'primary';
+    const writable = (state.gcalCalendars || []).filter(c => c.primary || c.accessRole === 'owner' || c.accessRole === 'writer');
+    dom.horariumCalSelect.innerHTML = '';
+    if (!writable.length) {
+        const opt = document.createElement('option');
+        opt.value = 'primary';
+        opt.textContent = 'Primary Calendar';
+        dom.horariumCalSelect.appendChild(opt);
+    } else {
+        for (const cal of writable) {
+            const opt = document.createElement('option');
+            opt.value = cal.primary ? 'primary' : cal.id;
+            opt.textContent = cal.primary ? `${cal.summary || 'Primary'} (Primary)` : (cal.summary || cal.id);
+            dom.horariumCalSelect.appendChild(opt);
+        }
+    }
+    dom.horariumCalSelect.value = savedId;
+    if (!dom.horariumCalSelect.value) dom.horariumCalSelect.value = 'primary';
+}
+
+function updateIgnoredCountUI() {
+    const count = (state.boardConfig.horariumIgnoredEventIds || []).length;
+    if (dom.horariumIgnoredCount) {
+        dom.horariumIgnoredCount.textContent = `${count} ignored Friary event${count === 1 ? '' : 's'}`;
+    }
+    if (dom.horariumClearIgnoredBtn) {
+        dom.horariumClearIgnoredBtn.hidden = count === 0;
+    }
+}
+
+function openHorariumDialog() {
+    if (!dom.horariumDialog) return;
+    const blocks = Array.isArray(state.boardConfig.horariumBlocks) && state.boardConfig.horariumBlocks.length
+        ? state.boardConfig.horariumBlocks
+        : createDefaultHorariumBlocks();
+    state.horariumDraftBlocks = blocks.map(b => ({ ...b, days: Array.isArray(b.days) ? [...b.days] : [] }));
+    populateHorariumTargetCalendars();
+    syncHorariumHorizonUI();
+    updateIgnoredCountUI();
+    renderHorariumEditorList();
+    if (!dom.horariumDialog.open) dom.horariumDialog.showModal();
+}
+
+function renderHorariumEditorList() {
+    if (!dom.horariumList) return;
+    const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    dom.horariumList.innerHTML = '';
+
+    state.horariumDraftBlocks.forEach((block, idx) => {
+        const row = document.createElement('div');
+        row.className = `wc-h-row${block.enabled === false ? ' is-disabled' : ''}`;
+        row.style.setProperty('--h-color', block.color || '#10b981');
+
+        const main = document.createElement('div');
+        main.className = 'wc-h-row-main';
+
+        // Enable toggle
+        const toggleLbl = document.createElement('label');
+        toggleLbl.className = 'wc-h-toggle';
+        toggleLbl.title = block.enabled === false ? 'Enable this Horarium block' : 'Disable this Horarium block';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = block.enabled !== false;
+        cb.addEventListener('change', () => {
+            block.enabled = cb.checked;
+            row.classList.toggle('is-disabled', !cb.checked);
+        });
+        toggleLbl.appendChild(cb);
+
+        // Emoji
+        const emojiInput = document.createElement('input');
+        emojiInput.type = 'text';
+        emojiInput.className = 'wc-h-input wc-h-emoji';
+        emojiInput.value = block.emoji || '';
+        emojiInput.maxLength = 4;
+        emojiInput.placeholder = '⏱';
+        emojiInput.addEventListener('input', () => { block.emoji = emojiInput.value.trim(); });
+
+        // Title
+        const titleInput = document.createElement('input');
+        titleInput.type = 'text';
+        titleInput.className = 'wc-h-input wc-h-title';
+        titleInput.value = block.title || '';
+        titleInput.placeholder = 'Habit / block title…';
+        titleInput.addEventListener('input', () => { block.title = titleInput.value; });
+
+        // Time range
+        const timeGrp = document.createElement('div');
+        timeGrp.className = 'wc-h-time-group';
+        const startIn = document.createElement('input');
+        startIn.type = 'time';
+        startIn.className = 'wc-h-input';
+        startIn.value = block.startTime || '09:00';
+        startIn.addEventListener('change', () => { block.startTime = startIn.value; });
+        const dash = document.createElement('span');
+        dash.textContent = '–';
+        const endIn = document.createElement('input');
+        endIn.type = 'time';
+        endIn.className = 'wc-h-input';
+        endIn.value = block.endTime || '10:00';
+        endIn.addEventListener('change', () => { block.endTime = endIn.value; });
+        timeGrp.append(startIn, dash, endIn);
+
+        // Anchor badge (if fixed friary anchor)
+        const anchorEl = document.createElement('span');
+        if (block.isAnchor) {
+            anchorEl.className = 'wc-h-anchor-badge';
+            anchorEl.textContent = 'Friary Anchor';
+        }
+
+        // Delete button
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'wc-icon-btn wc-icon-btn-sm';
+        delBtn.title = 'Remove this Horarium block';
+        delBtn.innerHTML = '&times;';
+        delBtn.addEventListener('click', () => {
+            state.horariumDraftBlocks.splice(idx, 1);
+            renderHorariumEditorList();
+        });
+
+        main.append(toggleLbl, emojiInput, titleInput, timeGrp, anchorEl, delBtn);
+
+        // Sub-row: Days / Frequency / Conflict Policy / Flex Window / Busy-Free / Notes
+        const sub = document.createElement('div');
+        sub.className = 'wc-h-row-sub';
+
+        const freqSel = document.createElement('select');
+        freqSel.className = 'wc-h-select';
+        freqSel.innerHTML = `
+            <option value="weekly">Weekly</option>
+            <option value="monthly_first">Monthly (1st)</option>
+        `;
+        freqSel.value = block.frequency === 'monthly_first' ? 'monthly_first' : 'weekly';
+        freqSel.addEventListener('change', () => {
+            block.frequency = freqSel.value;
+            if (block.frequency === 'monthly_first' && (!block.days.length || block.days.length > 1)) {
+                block.days = [block.days[0] ?? 1];
+            }
+            renderHorariumEditorList();
+        });
+
+        const daysWrap = document.createElement('div');
+        daysWrap.className = 'wc-h-days';
+        DAY_LABELS.forEach((lbl, dow) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `wc-h-day-pill${block.days.includes(dow) ? ' active' : ''}`;
+            btn.textContent = lbl;
+            btn.title = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dow];
+            btn.addEventListener('click', () => {
+                if (block.frequency === 'monthly_first') {
+                    block.days = [dow];
+                    renderHorariumEditorList();
+                    return;
+                }
+                if (block.days.includes(dow)) {
+                    block.days = block.days.filter(d => d !== dow);
+                } else {
+                    block.days = [...block.days, dow].sort((a, b) => a - b);
+                }
+                btn.classList.toggle('active', block.days.includes(dow));
+            });
+            daysWrap.appendChild(btn);
+        });
+
+        const policySel = document.createElement('select');
+        policySel.className = 'wc-h-select';
+        policySel.title = 'Behavior when a busy Google Calendar event overlaps this block';
+        policySel.innerHTML = `
+            <option value="skip">On Conflict: Skip</option>
+            <option value="shift">On Conflict: Flex Shift</option>
+        `;
+        policySel.value = block.conflictPolicy === 'shift' ? 'shift' : 'skip';
+
+        const flexWrap = document.createElement('span');
+        flexWrap.className = 'wc-h-flex-wrap';
+        flexWrap.hidden = policySel.value !== 'shift';
+        const flexMinIn = document.createElement('input');
+        flexMinIn.type = 'time';
+        flexMinIn.className = 'wc-h-input';
+        flexMinIn.value = block.flexMinTime || '08:30';
+        flexMinIn.title = 'Earliest flex start';
+        flexMinIn.addEventListener('change', () => { block.flexMinTime = flexMinIn.value; });
+        const flexMaxIn = document.createElement('input');
+        flexMaxIn.type = 'time';
+        flexMaxIn.className = 'wc-h-input';
+        flexMaxIn.value = block.flexMaxTime || '18:00';
+        flexMaxIn.title = 'Latest flex end';
+        flexMaxIn.addEventListener('change', () => { block.flexMaxTime = flexMaxIn.value; });
+        flexWrap.append('Flex:', flexMinIn, '–', flexMaxIn);
+
+        policySel.addEventListener('change', () => {
+            block.conflictPolicy = policySel.value;
+            flexWrap.hidden = policySel.value !== 'shift';
+        });
+
+        const visSel = document.createElement('select');
+        visSel.className = 'wc-h-select';
+        visSel.title = 'Show as Busy (blocks time) or Free (transparent) on Google Calendar';
+        visSel.innerHTML = `
+            <option value="opaque">Busy</option>
+            <option value="transparent">Free</option>
+        `;
+        visSel.value = block.transparency === 'transparent' ? 'transparent' : 'opaque';
+        visSel.addEventListener('change', () => { block.transparency = visSel.value; });
+
+        const notesIn = document.createElement('input');
+        notesIn.type = 'text';
+        notesIn.className = 'wc-h-input wc-h-notes';
+        notesIn.value = block.notes || '';
+        notesIn.placeholder = 'Optional notes / habit-stack reminder…';
+        notesIn.addEventListener('input', () => { block.notes = notesIn.value; });
+
+        sub.append(freqSel, daysWrap, policySel, flexWrap, visSel, notesIn);
+        row.append(main, sub);
+        dom.horariumList.appendChild(row);
+    });
+}
+
+async function saveHorariumFromDialog() {
+    state.boardConfig.horariumBlocks = state.horariumDraftBlocks
+        .filter(b => (b.title || '').trim().length > 0)
+        .map(b => ({
+            ...b,
+            id: b.id || `h_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            title: b.title.trim()
+        }));
+    state.boardConfig.horariumSettings = {
+        horizonDays: Number(dom.horariumHorizonSelect?.value) === 7 ? 7 : 14,
+        targetCalendarId: dom.horariumCalSelect?.value || 'primary'
+    };
+    syncHorariumHorizonUI();
+    await saveBoardConfig();
+}
+
+async function runHorariumAutoPack({ showSummaryDialog = true } = {}) {
+    if (state.horariumPacking) return;
+    state.horariumPacking = true;
+    const packBtn = dom.horariumPackBtn;
+    const origText = packBtn?.textContent || '⚡ Auto-Block Horarium';
+    if (packBtn) {
+        packBtn.disabled = true;
+        packBtn.textContent = '⏳ Packing…';
+    }
+    const horizonDays = Number(state.boardConfig.horariumSettings?.horizonDays) === 7 ? 7 : 14;
+    const startDate = getLocalDateStr(state.weekStart);
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York';
+    setCalSyncStatus(`Auto-blocking ${horizonDays}d Horarium…`);
+
+    try {
+        const res = await syncGoogleCall({
+            action: 'pack_horarium',
+            startDate,
+            horizonDays,
+            timezone: tz,
+            targetCalendarId: state.boardConfig.horariumSettings?.targetCalendarId || 'primary',
+            conflictCalendarIds: state.boardConfig.enabledCalendarIds,
+            ignoredEventIds: state.boardConfig.horariumIgnoredEventIds || [],
+            blocks: state.boardConfig.horariumBlocks || createDefaultHorariumBlocks()
+        });
+        state.lastPackResult = res;
+
+        // Ensure Hourly mode is visible & refresh live Google Calendar events
+        if (state.boardConfig.calendarCollapsed) {
+            state.boardConfig.calendarCollapsed = false;
+            applyBoardModeUI();
+        }
+        await loadGoogleCalendarWeek(true);
+
+        const summaryText = `⚡ Packed ${horizonDays}d: +${res.created} new, ~${res.updated} upd, -${res.deleted} del${res.conflicts?.length ? ` · ⚠ ${res.conflicts.length} conflict${res.conflicts.length === 1 ? '' : 's'}` : ''}`;
+        setCalSyncStatus(summaryText, Boolean(res.conflicts?.length));
+
+        const hasExternalShifts = (res.shifted || []).some(s => s.reasonEventId);
+        if (showSummaryDialog && ((res.conflicts && res.conflicts.length > 0) || hasExternalShifts)) {
+            showHorariumConflictsDialog(res);
+        }
+    } catch (err) {
+        console.error('Horarium auto-pack failed:', err);
+        setCalSyncStatus(`⚠ Pack failed: ${err.message}`, true);
+    } finally {
+        state.horariumPacking = false;
+        if (packBtn) {
+            packBtn.disabled = false;
+            packBtn.textContent = origText;
+        }
+    }
+}
+
+function showHorariumConflictsDialog(res) {
+    if (!dom.conflictsDialog) return;
+    const conflicts = Array.isArray(res.conflicts) ? res.conflicts : [];
+    const shifted = Array.isArray(res.shifted) ? res.shifted : [];
+
+    dom.conflictsStats.innerHTML = `
+        <span class="wc-stat-pill is-good">+${res.created || 0} Created</span>
+        <span class="wc-stat-pill">~${res.updated || 0} Updated</span>
+        <span class="wc-stat-pill">-${res.deleted || 0} Removed</span>
+        <span class="wc-stat-pill">=${res.unchanged || 0} Unchanged</span>
+        ${shifted.length ? `<span class="wc-stat-pill">↔ ${shifted.length} Flex-Shifted</span>` : ''}
+        ${conflicts.length ? `<span class="wc-stat-pill is-warn">⚠ ${conflicts.length} Skipped</span>` : ''}
+    `;
+
+    // Mary to the Moon catch-up suggestion
+    const missedM2m = conflicts.filter(c => /mary to the moon|m2m/i.test(c.blockTitle || '') || c.blockId === 'm2m_deep_block');
+    if (missedM2m.length > 0) {
+        const datesTxt = missedM2m.map(m => formatShortDate(m.date)).join(', ');
+        dom.conflictsCatchup.hidden = false;
+        dom.conflictsCatchup.innerHTML = `
+            <strong>🥇 Mary to the Moon Catch-Up Alert:</strong> Your 90-minute protected block couldn't fit on <strong>${escapeHtml(datesTxt)}</strong>.
+            If any conflicting event below isn't yours, click <strong>I'm Free (Not Mine)</strong>—otherwise consider extending your next open M2M block to <strong>2–3 hours</strong> to stay on track!
+        `;
+    } else {
+        dom.conflictsCatchup.hidden = true;
+    }
+
+    // Skipped conflicts list
+    dom.conflictsList.innerHTML = '';
+    if (conflicts.length > 0) {
+        const hdr = document.createElement('div');
+        hdr.className = 'wc-conflicts-section-title';
+        hdr.textContent = 'Skipped Horarium Blocks (Are you actually busy?)';
+        dom.conflictsList.appendChild(hdr);
+
+        for (const c of conflicts) {
+            dom.conflictsList.appendChild(createConflictCardElement({
+                date: c.date,
+                head: `${formatShortDate(c.date)} · ${c.blockTitle} (${c.preferredTime})`,
+                detail: `Blocked by "${c.conflictSummary}" (${c.conflictTime || 'Busy'}) on ${c.conflictCalendarName}`,
+                eventId: c.conflictEventId,
+                recurringId: c.conflictRecurringId,
+                isShifted: false
+            }));
+        }
+    }
+
+    // Flex-shifted list (only those caused by an external Google Calendar event)
+    const extShifted = shifted.filter(s => s.reasonEventId);
+    dom.shiftedList.innerHTML = '';
+    if (extShifted.length > 0) {
+        dom.shiftedList.hidden = false;
+        const hdr = document.createElement('div');
+        hdr.className = 'wc-conflicts-section-title';
+        hdr.textContent = 'Auto-Shifted Around Calendar Events';
+        dom.shiftedList.appendChild(hdr);
+
+        for (const s of extShifted) {
+            dom.shiftedList.appendChild(createConflictCardElement({
+                date: s.date,
+                head: `${formatShortDate(s.date)} · ${s.blockTitle}: ${s.originalTime} → ${s.shiftedTime}`,
+                detail: `Moved around "${s.reasonSummary}" on ${s.reasonCalendarName}`,
+                eventId: s.reasonEventId,
+                recurringId: s.reasonRecurringId,
+                isShifted: true
+            }));
+        }
+    } else {
+        dom.shiftedList.hidden = true;
+    }
+
+    if (!dom.conflictsDialog.open) dom.conflictsDialog.showModal();
+}
+
+function createConflictCardElement({ head, detail, eventId, recurringId, isShifted }) {
+    const card = document.createElement('div');
+    card.className = `wc-conflict-card${isShifted ? ' is-shifted' : ''}`;
+
+    const info = document.createElement('div');
+    info.className = 'wc-conflict-info';
+    info.innerHTML = `
+        <div class="wc-conflict-head">${escapeHtml(head)}</div>
+        <div class="wc-conflict-detail">${escapeHtml(detail)}</div>
+    `;
+    card.appendChild(info);
+
+    if (eventId || recurringId) {
+        const actions = document.createElement('div');
+        actions.className = 'wc-conflict-actions';
+
+        const freeBtn = document.createElement('button');
+        freeBtn.type = 'button';
+        freeBtn.className = 'wc-btn wc-btn-primary wc-btn-xs';
+        freeBtn.textContent = "I'm Free (Not Mine)";
+        freeBtn.title = recurringId
+            ? 'Ignore this recurring Friary event series and immediately re-pack'
+            : 'Ignore this calendar event and immediately re-pack';
+        freeBtn.addEventListener('click', async () => {
+            freeBtn.disabled = true;
+            freeBtn.textContent = 'Re-packing…';
+            const ignoreId = recurringId || eventId;
+            const list = new Set(state.boardConfig.horariumIgnoredEventIds || []);
+            list.add(ignoreId);
+            if (eventId) list.add(eventId);
+            state.boardConfig.horariumIgnoredEventIds = Array.from(list);
+            await saveBoardConfig();
+            updateIgnoredCountUI();
+            if (dom.conflictsDialog.open) dom.conflictsDialog.close();
+            await runHorariumAutoPack({ showSummaryDialog: true });
+        });
+        actions.appendChild(freeBtn);
+        card.appendChild(actions);
+    }
+
+    return card;
+}
+
+async function clearHorariumRangeAction() {
+    const horizonDays = Number(dom.horariumHorizonSelect?.value || state.boardConfig.horariumSettings?.horizonDays) === 7 ? 7 : 14;
+    const startDate = getLocalDateStr(state.weekStart);
+    if (!confirm(`Remove all Horarium-packed blocks from Google Calendar for ${horizonDays} days starting ${formatShortDate(startDate)}?\n\n(Your Friary events and manual ⏱ War Chart task blocks will NOT be touched.)`)) {
+        return;
+    }
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York';
+    setCalSyncStatus(`Clearing ${horizonDays}d Horarium…`);
+    if (dom.horariumClearRangeBtn) dom.horariumClearRangeBtn.disabled = true;
+    try {
+        const res = await syncGoogleCall({
+            action: 'clear_horarium_range',
+            startDate,
+            horizonDays,
+            timezone: tz,
+            targetCalendarId: dom.horariumCalSelect?.value || state.boardConfig.horariumSettings?.targetCalendarId || 'primary'
+        });
+        if (dom.horariumDialog?.open) dom.horariumDialog.close();
+        await loadGoogleCalendarWeek(true);
+        setCalSyncStatus(`✓ Cleared ${res.deleted || 0} Horarium blocks`);
+    } catch (err) {
+        console.error('Clear Horarium range failed:', err);
+        setCalSyncStatus(`⚠ Clear failed: ${err.message}`, true);
+    } finally {
+        if (dom.horariumClearRangeBtn) dom.horariumClearRangeBtn.disabled = false;
+    }
+}
+
+function initHorariumUI() {
+    // 1w / 2w segmented toggle in calendar toolbar
+    document.querySelectorAll('[data-horarium-days]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const days = Number(btn.dataset.horariumDays) === 7 ? 7 : 14;
+            state.boardConfig.horariumSettings = {
+                ...(state.boardConfig.horariumSettings || DEFAULT_HORARIUM_SETTINGS),
+                horizonDays: days
+            };
+            syncHorariumHorizonUI();
+            await saveBoardConfig();
+        });
+    });
+
+    dom.horariumPackBtn?.addEventListener('click', () => runHorariumAutoPack({ showSummaryDialog: true }));
+    dom.horariumEditBtn?.addEventListener('click', () => openHorariumDialog());
+    dom.horariumClose?.addEventListener('click', () => dom.horariumDialog?.close());
+    dom.horariumCancelBtn?.addEventListener('click', () => dom.horariumDialog?.close());
+
+    dom.horariumAddBtn?.addEventListener('click', () => {
+        state.horariumDraftBlocks.push({
+            id: `h_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            emoji: '✨',
+            title: 'New Habit Block',
+            startTime: '16:00',
+            endTime: '16:30',
+            days: [1, 2, 3, 4, 5],
+            frequency: 'weekly',
+            enabled: true,
+            isAnchor: false,
+            conflictPolicy: 'shift',
+            flexMinTime: '08:30',
+            flexMaxTime: '19:00',
+            transparency: 'opaque',
+            color: '#10b981',
+            notes: ''
+        });
+        renderHorariumEditorList();
+        dom.horariumList.scrollTop = dom.horariumList.scrollHeight;
+    });
+
+    dom.horariumResetBtn?.addEventListener('click', () => {
+        if (!confirm('Reset all Horarium rows back to your finalized ADHD Horarium defaults?')) return;
+        state.horariumDraftBlocks = createDefaultHorariumBlocks();
+        renderHorariumEditorList();
+    });
+
+    dom.horariumClearIgnoredBtn?.addEventListener('click', async () => {
+        if (!confirm('Stop ignoring all Friary/external events you previously marked as "Not Mine"?')) return;
+        state.boardConfig.horariumIgnoredEventIds = [];
+        await saveBoardConfig();
+        updateIgnoredCountUI();
+    });
+
+    dom.horariumSaveBtn?.addEventListener('click', async () => {
+        await saveHorariumFromDialog();
+        dom.horariumDialog?.close();
+    });
+
+    dom.horariumSavePackBtn?.addEventListener('click', async () => {
+        await saveHorariumFromDialog();
+        dom.horariumDialog?.close();
+        await runHorariumAutoPack({ showSummaryDialog: true });
+    });
+
+    dom.horariumClearRangeBtn?.addEventListener('click', () => clearHorariumRangeAction());
+
+    dom.conflictsClose?.addEventListener('click', () => dom.conflictsDialog?.close());
+    dom.conflictsDoneBtn?.addEventListener('click', () => dom.conflictsDialog?.close());
 }

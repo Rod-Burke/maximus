@@ -6,6 +6,17 @@
 
 This file contains the persistent record of all completed tasks, architectural updates, and styling changes made to the Maximus PWA.
 
+## [v148] - 2026-12-20
+
+### Feature: War Chart Phase 2.5 — Native Horarium Auto-Packer (Replaces Reclaim)
+- **Changes**:
+  - **Backend (`supabase/functions/sync-google/index.ts`, deployed live)**: Added `pack_horarium` and `clear_horarium_range` actions, plus `recurringEventId`, `maximusHorariumId`, and `maximusHorariumDate` on `list_calendar_events`. Reads live Google Calendar events across checked calendars for 1 or 2 weeks (`7` or `14` days) with timezone-accurate local slot math, separates `horarium_block` events from busy obstacles, honors `horariumIgnoredEventIds`, places fixed (`skip`) blocks before flexible (`shift`) blocks, and diffs `create / update / delete / unchanged` in paced batches with zero duplicates on re-runs.
+  - **War Chart Toolbar & Hourly Calendar (`warchart.html`, `warchart.css`, `warchart.js`)**: Added `1w / 2w` horizon toggle, 1-click **`⚡ Auto-Block Horarium`**, and **`⚙ Horarium`** buttons inside `#wc-calendar-pane`. Styled Horarium-packed blocks distinctly (`.wc-gcal-block.is-horarium`, green dashed `🔄` badge, click to edit rules).
+  - **Horarium Editor & Conflict Review Modals**: Added `<dialog id="wc-horarium-dialog">` for toggling, editing, adding, deleting, or resetting recurring Horarium rules (persisted in `warchart_config`) + **Clear Packed Range** (removes only `horarium_block` events). Added `<dialog id="wc-horarium-conflicts-dialog">` with **`I'm Free (Not Mine)`** to ignore other friars' events on the shared Friary calendar and immediately re-pack, plus a **Mary to the Moon Catch-Up Alert** if a 90-min block can't fit on a day.
+  - **Finalized ADHD Horarium Defaults**: Seeded from `b4533a1d` with Mon–Wed Homily (`8:30–9:00`) → Bird's-Eye (`9:00–9:15`), Thu–Sat Quick Stream Check (`8:30–8:45`) → Bird's-Eye (`8:45–9:00`), Mon–Sat protected 90-min Mary to the Moon Deep Block, light/restful Sundays, Friary anchors toggled off by default, and Evening Wind-Down auto-shifting around Feast Day 6–7 PM Recreation.
+
+---
+
 ## [v147] - 2026-12-03
 
 ### UI Polish: Coding Tasks Filter Dropdown `(All)` Label
