@@ -8,7 +8,73 @@ const CONFIG = {
 
 const HOURLY_START_HOUR = 4;   // 4:00 AM
 const HOURLY_END_HOUR = 22;    // 10:00 PM
-const HOUR_HEIGHT_PX = 44;     // 44px per hour (22px per 30-min slot)
+const DEFAULT_HOUR_HEIGHT_PX = 52; // 52px per hour (zoomable 36–96px)
+const MIN_HOUR_HEIGHT_PX = 36;
+const MAX_HOUR_HEIGHT_PX = 96;
+
+function getHourHeightPx() {
+    const val = Number(state?.boardConfig?.hourHeightPx);
+    if (Number.isFinite(val)) {
+        return Math.max(MIN_HOUR_HEIGHT_PX, Math.min(MAX_HOUR_HEIGHT_PX, val));
+    }
+    return DEFAULT_HOUR_HEIGHT_PX;
+}
+
+/**
+ * Google Calendar-style side-by-side column layout for overlapping timed events.
+ * Each input item needs { startMins, endMins }.
+ * Mutates/returns items with { colIdx, numCols }.
+ */
+function layoutOverlappingBlocks(items) {
+    if (!items.length) return items;
+    const sorted = [...items].sort((a, b) => {
+        if (a.startMins !== b.startMins) return a.startMins - b.startMins;
+        return (b.endMins - b.startMins) - (a.endMins - a.startMins);
+    });
+
+    // Partition into connected overlap clusters
+    const clusters = [];
+    let currentCluster = [];
+    let clusterMaxEnd = -1;
+    for (const item of sorted) {
+        const effEnd = Math.max(item.startMins + 15, item.endMins);
+        if (currentCluster.length === 0 || item.startMins < clusterMaxEnd) {
+            currentCluster.push(item);
+            if (effEnd > clusterMaxEnd) clusterMaxEnd = effEnd;
+        } else {
+            clusters.push(currentCluster);
+            currentCluster = [item];
+            clusterMaxEnd = effEnd;
+        }
+    }
+    if (currentCluster.length > 0) clusters.push(currentCluster);
+
+    // Assign columns greedily within each cluster
+    for (const cluster of clusters) {
+        const colEnds = [];
+        for (const item of cluster) {
+            const effEnd = Math.max(item.startMins + 15, item.endMins);
+            let placedCol = -1;
+            for (let c = 0; c < colEnds.length; c++) {
+                if (colEnds[c] <= item.startMins) {
+                    placedCol = c;
+                    colEnds[c] = effEnd;
+                    break;
+                }
+            }
+            if (placedCol === -1) {
+                placedCol = colEnds.length;
+                colEnds.push(effEnd);
+            }
+            item.colIdx = placedCol;
+        }
+        const numCols = Math.max(1, colEnds.length);
+        for (const item of cluster) {
+            item.numCols = numCols;
+        }
+    }
+    return items;
+}
 
 const INBOX_KEY = '__inbox__';
 const M2M_COLUMN_RENDER_CAP = 60;
@@ -433,7 +499,8 @@ const state = {
         columns: [],
         calendarCollapsed: false,
         calendarMode: 'strip',     // 'strip' | 'hourly'
-        calendarHeight: 340,
+        calendarHeight: 380,
+        hourHeightPx: DEFAULT_HOUR_HEIGHT_PX,
         enabledCalendarIds: null,  // null = default (primary + selected non-holiday)
         compactMode: false,
         inboxCollapsed: false,
@@ -529,6 +596,9 @@ const dom = {
     calGrid: document.getElementById('wc-cal-grid'),
     calHourly: document.getElementById('wc-cal-hourly'),
     calResizer: document.getElementById('wc-cal-resizer'),
+    calZoomGroup: document.getElementById('wc-cal-zoom-group'),
+    calZoomOut: document.getElementById('wc-cal-zoom-out'),
+    calZoomIn: document.getElementById('wc-cal-zoom-in'),
 
     // Horarium Controls & Dialogs
     horariumPackBtn: document.getElementById('wc-horarium-pack-btn'),
@@ -1073,8 +1143,11 @@ async function loadAllData() {
                 calendarCollapsed: Boolean(wcConfigThought.metadata.calendarCollapsed),
                 calendarMode: wcConfigThought.metadata.calendarMode === 'hourly' ? 'hourly' : 'strip',
                 calendarHeight: Number.isFinite(Number(wcConfigThought.metadata.calendarHeight))
-                    ? Math.max(180, Math.min(680, Number(wcConfigThought.metadata.calendarHeight)))
-                    : 340,
+                    ? Math.max(180, Math.min(900, Number(wcConfigThought.metadata.calendarHeight)))
+                    : 380,
+                hourHeightPx: Number.isFinite(Number(wcConfigThought.metadata.hourHeightPx))
+                    ? Math.max(MIN_HOUR_HEIGHT_PX, Math.min(MAX_HOUR_HEIGHT_PX, Number(wcConfigThought.metadata.hourHeightPx)))
+                    : DEFAULT_HOUR_HEIGHT_PX,
                 enabledCalendarIds: Array.isArray(wcConfigThought.metadata.enabledCalendarIds)
                     ? wcConfigThought.metadata.enabledCalendarIds
                     : null,
@@ -1179,6 +1252,7 @@ async function saveBoardConfig() {
         calendarCollapsed: state.boardConfig.calendarCollapsed,
         calendarMode: state.boardConfig.calendarMode,
         calendarHeight: state.boardConfig.calendarHeight,
+        hourHeightPx: getHourHeightPx(),
         enabledCalendarIds: state.boardConfig.enabledCalendarIds,
         compactMode: state.boardConfig.compactMode,
         inboxCollapsed: state.boardConfig.inboxCollapsed,
@@ -1376,8 +1450,10 @@ function applyBoardModeUI() {
     dom.calGrid.hidden = isHourly;
     dom.calHourly.hidden = !isHourly;
     dom.calResizer.hidden = !isHourly;
+    if (dom.calZoomGroup) dom.calZoomGroup.hidden = !isHourly;
     if (isHourly) {
-        dom.calHourly.style.height = `${state.boardConfig.calendarHeight || 340}px`;
+        dom.calHourly.style.height = `${state.boardConfig.calendarHeight || 380}px`;
+        dom.calHourly.style.setProperty('--hour-h', `${getHourHeightPx()}px`);
     }
     document.querySelectorAll('[data-cal-mode]').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.calMode === state.boardConfig.calendarMode);
@@ -1693,10 +1769,11 @@ function extractLocalDateAndMins(isoStr) {
 }
 
 function computeSlotFromY(yPx, colEl) {
+    const hourH = getHourHeightPx();
     const rect = colEl.getBoundingClientRect();
     const relY = Math.max(0, yPx - rect.top);
     const totalHours = HOURLY_END_HOUR - HOURLY_START_HOUR;
-    const rawMins = HOURLY_START_HOUR * 60 + (relY / HOUR_HEIGHT_PX) * 60;
+    const rawMins = HOURLY_START_HOUR * 60 + (relY / hourH) * 60;
     const snapped = Math.round(rawMins / 30) * 30;
     const minStart = HOURLY_START_HOUR * 60;
     const maxStart = (HOURLY_START_HOUR + totalHours) * 60 - 30;
@@ -1748,10 +1825,12 @@ async function clearTaskTimeBlock(taskId) {
 }
 
 function renderHourlyCalendar() {
+    const hourH = getHourHeightPx();
+    dom.calHourly.style.setProperty('--hour-h', `${hourH}px`);
     const start = state.weekStart;
     const todayStr = getLocalDateStr();
     const totalHours = HOURLY_END_HOUR - HOURLY_START_HOUR;
-    const bodyHeight = totalHours * HOUR_HEIGHT_PX;
+    const bodyHeight = totalHours * hourH;
     const prevScrollTop = dom.calHourly.querySelector('.wc-hourly-scroll')?.scrollTop ?? null;
 
     const dayDates = [];
@@ -1908,7 +1987,7 @@ function renderHourlyCalendar() {
     for (let h = HOURLY_START_HOUR; h < HOURLY_END_HOUR; h++) {
         const lbl = document.createElement('div');
         lbl.className = 'wc-hourly-time-label';
-        lbl.style.top = `${(h - HOURLY_START_HOUR) * HOUR_HEIGHT_PX}px`;
+        lbl.style.top = `${(h - HOURLY_START_HOUR) * hourH}px`;
         lbl.textContent = formatHourLabel(h);
         gutterEl.appendChild(lbl);
     }
@@ -1927,42 +2006,21 @@ function renderHourlyCalendar() {
         if (isToday && nowMins >= HOURLY_START_HOUR * 60 && nowMins <= HOURLY_END_HOUR * 60) {
             const nowLine = document.createElement('div');
             nowLine.className = 'wc-hourly-now-line';
-            nowLine.style.top = `${((nowMins - HOURLY_START_HOUR * 60) / 60) * HOUR_HEIGHT_PX}px`;
+            nowLine.style.top = `${((nowMins - HOURLY_START_HOUR * 60) / 60) * hourH}px`;
             colEl.appendChild(nowLine);
         }
 
-        // External Google Calendar Events (Free vs Busy)
+        // Compute side-by-side column layout across all timed events + time blocks for this day
         const gcalList = gcalTimedByDate.get(dateStr) || [];
+        const tbList = timeBlocksByDate.get(dateStr) || [];
+        const dayLayoutItems = [];
+
         for (const ev of gcalList) {
             const clampedStart = Math.max(HOURLY_START_HOUR * 60, ev.startMins);
             const clampedEnd = Math.min(HOURLY_END_HOUR * 60, ev.endMins);
             if (clampedEnd <= clampedStart) continue;
-
-            const topPx = ((clampedStart - HOURLY_START_HOUR * 60) / 60) * HOUR_HEIGHT_PX;
-            const heightPx = Math.max(18, ((clampedEnd - clampedStart) / 60) * HOUR_HEIGHT_PX);
-            const isFree = ev.transparency === 'free';
-            const isHorarium = ev.maximusKind === 'horarium_block';
-
-            const block = document.createElement('div');
-            block.className = `wc-gcal-block${isFree ? ' is-free' : ''}${isHorarium ? ' is-horarium' : ''}`;
-            block.style.top = `${topPx}px`;
-            block.style.height = `${heightPx}px`;
-            block.style.setProperty('--ev-color', isHorarium ? '#10b981' : (ev.calendarColor || '#3b82f6'));
-            const timeTxt = format12HourTime(minutesToTimeStr(ev.startMins));
-            const prefix = isHorarium ? '🔄 ' : '';
-            const tagHtml = isHorarium
-                ? '<span class="wc-gcal-horarium-tag">Horarium</span>'
-                : (isFree ? '<span class="wc-gcal-free-tag">Free</span>' : '');
-            block.innerHTML = `<span class="wc-gcal-block-time">${escapeHtml(timeTxt)}</span>${prefix}${escapeHtml(ev.summary)}${tagHtml}`;
-            block.title = `${ev.summary}\n${timeTxt} – ${format12HourTime(minutesToTimeStr(ev.endMins))}\nCalendar: ${ev.calendarName}${isHorarium ? ' (Horarium Auto-Block — click to edit rules)' : (isFree ? ' (Free — flows in parallel)' : ' (Busy)')}`;
-            if (isHorarium) {
-                block.addEventListener('click', () => openHorariumDialog());
-            }
-            colEl.appendChild(block);
+            dayLayoutItems.push({ kind: 'gcal', ev, startMins: clampedStart, endMins: clampedEnd });
         }
-
-        // Maximus Time Blocks
-        const tbList = timeBlocksByDate.get(dateStr) || [];
         for (const { task, tb } of tbList) {
             const sMins = parseTimeToMinutes(tb.start_time);
             const eMins = parseTimeToMinutes(tb.end_time);
@@ -1970,9 +2028,50 @@ function renderHourlyCalendar() {
             const clampedStart = Math.max(HOURLY_START_HOUR * 60, sMins);
             const clampedEnd = Math.min(HOURLY_END_HOUR * 60, Math.max(sMins + 15, eMins));
             if (clampedEnd <= clampedStart) continue;
+            dayLayoutItems.push({ kind: 'tb', task, tb, sMins, eMins, startMins: clampedStart, endMins: clampedEnd });
+        }
 
-            const topPx = ((clampedStart - HOURLY_START_HOUR * 60) / 60) * HOUR_HEIGHT_PX;
-            const heightPx = Math.max(24, ((clampedEnd - clampedStart) / 60) * HOUR_HEIGHT_PX);
+        layoutOverlappingBlocks(dayLayoutItems);
+
+        for (const item of dayLayoutItems) {
+            const widthPct = 100 / (item.numCols || 1);
+            const leftPct = (item.colIdx || 0) * widthPct;
+            const leftStyle = `calc(${leftPct}% + 2px)`;
+            const widthStyle = `calc(${widthPct}% - 4px)`;
+
+            if (item.kind === 'gcal') {
+                const ev = item.ev;
+                const topPx = ((item.startMins - HOURLY_START_HOUR * 60) / 60) * hourH;
+                const heightPx = Math.max(18, ((item.endMins - item.startMins) / 60) * hourH);
+                const isFree = ev.transparency === 'free';
+                const isHorarium = ev.maximusKind === 'horarium_block';
+
+                const block = document.createElement('div');
+                block.className = `wc-gcal-block${isFree ? ' is-free' : ''}${isHorarium ? ' is-horarium' : ''}`;
+                block.style.top = `${topPx}px`;
+                block.style.height = `${heightPx}px`;
+                block.style.left = leftStyle;
+                block.style.width = widthStyle;
+                block.style.right = 'auto';
+                block.style.setProperty('--ev-color', isHorarium ? '#10b981' : (ev.calendarColor || '#3b82f6'));
+                const timeTxt = format12HourTime(minutesToTimeStr(ev.startMins));
+                const prefix = isHorarium ? '🔄 ' : '';
+                const tagHtml = isHorarium
+                    ? '<span class="wc-gcal-horarium-tag">Horarium</span>'
+                    : (isFree ? '<span class="wc-gcal-free-tag">Free</span>' : '');
+                block.innerHTML = `<span class="wc-gcal-block-time">${escapeHtml(timeTxt)}</span>${prefix}${escapeHtml(ev.summary)}${tagHtml}`;
+                block.title = `${ev.summary}\n${timeTxt} – ${format12HourTime(minutesToTimeStr(ev.endMins))}\nCalendar: ${ev.calendarName}${isHorarium ? ' (Horarium Auto-Block — click to edit rules)' : (isFree ? ' (Free — flows in parallel)' : ' (Busy)')}`;
+                if (isHorarium) {
+                    block.addEventListener('click', () => openHorariumDialog());
+                }
+                colEl.appendChild(block);
+                continue;
+            }
+
+            // Maximus Time Block
+            const { task, tb, sMins, eMins } = item;
+            const topPx = ((item.startMins - HOURLY_START_HOUR * 60) / 60) * hourH;
+            const heightPx = Math.max(24, ((item.endMins - item.startMins) / 60) * hourH);
             const completed = isTaskCompleted(task);
             const color = getColumnColorForTask(task);
 
@@ -1980,6 +2079,9 @@ function renderHourlyCalendar() {
             block.className = `wc-tb-block${completed ? ' is-completed' : ''}`;
             block.style.top = `${topPx}px`;
             block.style.height = `${heightPx}px`;
+            block.style.left = leftStyle;
+            block.style.width = widthStyle;
+            block.style.right = 'auto';
             block.style.setProperty('--tb-color', color);
             block.draggable = true;
             block.dataset.taskId = task.id;
@@ -2032,9 +2134,9 @@ function renderHourlyCalendar() {
 
                 const onMove = (ev) => {
                     const deltaPx = ev.clientY - startY;
-                    const deltaMins = Math.round(((deltaPx / HOUR_HEIGHT_PX) * 60) / 15) * 15;
+                    const deltaMins = Math.round(((deltaPx / hourH) * 60) / 15) * 15;
                     liveDur = Math.max(15, Math.min(HOURLY_END_HOUR * 60 - sMins, origDur + deltaMins));
-                    block.style.height = `${Math.max(24, (liveDur / 60) * HOUR_HEIGHT_PX)}px`;
+                    block.style.height = `${Math.max(24, (liveDur / 60) * hourH)}px`;
                     const timeEl = block.querySelector('.wc-tb-time');
                     if (timeEl) {
                         timeEl.textContent = `${completed ? '✓ ' : '⏱ '}${format12HourTime(tb.start_time)} – ${format12HourTime(minutesToTimeStr(sMins + liveDur))}`;
@@ -2072,8 +2174,8 @@ function renderHourlyCalendar() {
                 ghostEl.className = 'wc-hourly-drop-ghost';
                 colEl.appendChild(ghostEl);
             }
-            ghostEl.style.top = `${((snapMins - HOURLY_START_HOUR * 60) / 60) * HOUR_HEIGHT_PX}px`;
-            ghostEl.style.height = `${Math.max(22, (dur / 60) * HOUR_HEIGHT_PX)}px`;
+            ghostEl.style.top = `${((snapMins - HOURLY_START_HOUR * 60) / 60) * hourH}px`;
+            ghostEl.style.height = `${Math.max(22, (dur / 60) * hourH)}px`;
             ghostEl.textContent = `${format12HourTime(minutesToTimeStr(snapMins))} – ${format12HourTime(minutesToTimeStr(snapMins + dur))}`;
         });
 
@@ -2108,7 +2210,7 @@ function renderHourlyCalendar() {
         scrollEl.scrollTop = prevScrollTop;
     } else if (!state.hourlyAutoScrolled) {
         // Default scroll near 6:30 AM (so 4 AM – 6 AM is one flick up, work day is center stage)
-        scrollEl.scrollTop = Math.max(0, (6.5 - HOURLY_START_HOUR) * HOUR_HEIGHT_PX);
+        scrollEl.scrollTop = Math.max(0, (6.5 - HOURLY_START_HOUR) * hourH);
         state.hourlyAutoScrolled = true;
     }
 }
@@ -5141,7 +5243,7 @@ if (dom.calResizer) {
         let finalH = startH;
 
         const onMove = (ev) => {
-            finalH = Math.max(180, Math.min(680, Math.round(startH + (ev.clientY - startY))));
+            finalH = Math.max(180, Math.min(900, Math.round(startH + (ev.clientY - startY))));
             dom.calHourly.style.height = `${finalH}px`;
         };
         const onUp = () => {
@@ -5630,8 +5732,9 @@ async function runHorariumAutoPack({ showSummaryDialog = true } = {}) {
         }
         await loadGoogleCalendarWeek(true);
 
-        const summaryText = `⚡ Packed ${horizonDays}d: +${res.created} new, ~${res.updated} upd, -${res.deleted} del${res.conflicts?.length ? ` · ⚠ ${res.conflicts.length} conflict${res.conflicts.length === 1 ? '' : 's'}` : ''}`;
-        setCalSyncStatus(summaryText, Boolean(res.conflicts?.length));
+        const errNote = res.writeErrors?.length ? ` · ⚠ ${res.writeErrors.length} rate-limited (click again to finish)` : '';
+        const summaryText = `⚡ Packed ${horizonDays}d: +${res.created} new, ~${res.updated} upd, -${res.deleted} del${res.conflicts?.length ? ` · ⚠ ${res.conflicts.length} conflict${res.conflicts.length === 1 ? '' : 's'}` : ''}${errNote}`;
+        setCalSyncStatus(summaryText, Boolean(res.conflicts?.length || res.writeErrors?.length));
 
         const hasExternalShifts = (res.shifted || []).some(s => s.reasonEventId);
         if (showSummaryDialog && ((res.conflicts && res.conflicts.length > 0) || hasExternalShifts)) {
@@ -5795,6 +5898,20 @@ async function clearHorariumRangeAction() {
 }
 
 function initHorariumUI() {
+    // Hourly vertical zoom controls (- / +)
+    const adjustHourlyZoom = async (deltaPx) => {
+        const next = Math.max(MIN_HOUR_HEIGHT_PX, Math.min(MAX_HOUR_HEIGHT_PX, getHourHeightPx() + deltaPx));
+        if (next === getHourHeightPx()) return;
+        state.boardConfig.hourHeightPx = next;
+        dom.calHourly?.style.setProperty('--hour-h', `${next}px`);
+        if (state.boardConfig.calendarMode === 'hourly') {
+            renderHourlyCalendar();
+        }
+        await saveBoardConfig();
+    };
+    dom.calZoomOut?.addEventListener('click', () => adjustHourlyZoom(-12));
+    dom.calZoomIn?.addEventListener('click', () => adjustHourlyZoom(12));
+
     // 1w / 2w segmented toggle in calendar toolbar
     document.querySelectorAll('[data-horarium-days]').forEach(btn => {
         btn.addEventListener('click', async () => {

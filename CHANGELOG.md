@@ -6,6 +6,16 @@
 
 This file contains the persistent record of all completed tasks, architectural updates, and styling changes made to the Maximus PWA.
 
+## [v149] - 2026-12-20
+
+### Polish & Fix: Hourly Calendar Side-by-Side Overlap Layout, Vertical Zoom & Rate-Limit Pacing
+- **Changes**:
+  - **Google Calendar-Style Side-by-Side Overlap Layout (`warchart.js`, `warchart.css`)**: Added `layoutOverlappingBlocks()` in `renderHourlyCalendar()` so overlapping events on the same day/hour render cleanly side-by-side (e.g., 50%/50%) instead of overwriting each other's text.
+  - **Vertical Zoom (`− / +`) & Taller Pane (`warchart.html`, `warchart.css`, `warchart.js`)**: Added `− / +` vertical zoom buttons in the Hourly Calendar toolbar (steps `hourHeightPx` from `36px` to `96px`, default `52px`, persisted in `warchart_config`) with CSS `--hour-h` gridline scaling, and raised the draggable calendar resizer cap from `680px` to `900px`.
+  - **Google Calendar Write Rate-Limit Fix (`sync-google/index.ts`, deployed live)**: Paced `pack_horarium` and `clear_horarium_range` writes (concurrency `2`, `350ms` spacing) with up to 5 exponential backoff retries on HTTP `403 rateLimitExceeded` / `429` + `Retry-After` support, and collected any remaining per-event errors without aborting the batch so the calendar always refreshes cleanly.
+
+---
+
 ## [v148] - 2026-12-20
 
 ### Feature: War Chart Phase 2.5 — Native Horarium Auto-Packer (Replaces Reclaim)

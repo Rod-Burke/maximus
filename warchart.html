@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="warchart.css?v=148">
+    <link rel="stylesheet" href="warchart.css?v=149">
 </head>
 <body>
     <!-- Login Dialog (shown only when unauthenticated) -->
@@ -48,7 +48,7 @@
                 <div class="wc-brand">
                     <span class="wc-logo-sym" aria-hidden="true">✞</span>
                     <h1>War Chart</h1>
-                    <span id="wc-version-badge" class="wc-version-badge" title="Maximus War Chart version">v148</span>
+                    <span id="wc-version-badge" class="wc-version-badge" title="Maximus War Chart version">v149</span>
                 </div>
 
                 <!-- Board Switcher: Life War Chart <-> M2M Studio -->
@@ -215,6 +215,10 @@
                     <div class="wc-segmented wc-cal-mode-seg" role="group" aria-label="Calendar display mode">
                         <button type="button" class="wc-seg-btn active" data-cal-mode="strip" title="Compact 7-day strip">Strip</button>
                         <button type="button" class="wc-seg-btn" data-cal-mode="hourly" title="Hourly Google Calendar time-blocking (4 AM – 10 PM)">📅 Hourly</button>
+                    </div>
+                    <div id="wc-cal-zoom-group" class="wc-segmented wc-cal-zoom-group" role="group" aria-label="Hourly vertical zoom" hidden>
+                        <button type="button" id="wc-cal-zoom-out" class="wc-seg-btn" title="Zoom out hourly rows (more compact)">−</button>
+                        <button type="button" id="wc-cal-zoom-in" class="wc-seg-btn" title="Zoom in hourly rows (taller / easier to read)">+</button>
                     </div>
                     <div class="wc-cal-picker-wrap">
                         <button type="button" id="wc-cal-picker-btn" class="wc-btn wc-btn-ghost wc-btn-xs" aria-expanded="false" aria-controls="wc-cal-picker-menu" title="Choose Google Calendars to display">Calendars ▾</button>
@@ -763,7 +767,7 @@
         </div>
     </dialog>
 
-    <script src="media-capture.js?v=148"></script>
-    <script src="warchart.js?v=148"></script>
+    <script src="media-capture.js?v=149"></script>
+    <script src="warchart.js?v=149"></script>
 </body>
 </html>
