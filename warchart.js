@@ -513,7 +513,8 @@ const state = {
         horariumBlocks: createDefaultHorariumBlocks(),
         horariumSettings: { ...DEFAULT_HORARIUM_SETTINGS },
         horariumIgnoredEventIds: [],
-        horariumForceBusyEventIds: []
+        horariumForceBusyEventIds: [],
+        horariumSkippedOccurrences: []
     },
     horariumPacking: false,
     horariumDraftBlocks: [],
@@ -1187,6 +1188,9 @@ async function loadAllData() {
                     : [],
                 horariumForceBusyEventIds: Array.isArray(wcConfigThought.metadata.horariumForceBusyEventIds)
                     ? wcConfigThought.metadata.horariumForceBusyEventIds
+                    : [],
+                horariumSkippedOccurrences: Array.isArray(wcConfigThought.metadata.horariumSkippedOccurrences)
+                    ? wcConfigThought.metadata.horariumSkippedOccurrences
                     : []
             };
             const existingKeys = new Set(state.boardConfig.columns.map(c => c.key));
@@ -1234,7 +1238,8 @@ async function loadAllData() {
                 horariumBlocks: createDefaultHorariumBlocks(),
                 horariumSettings: { ...DEFAULT_HORARIUM_SETTINGS },
                 horariumIgnoredEventIds: [],
-                horariumForceBusyEventIds: []
+                horariumForceBusyEventIds: [],
+                horariumSkippedOccurrences: []
             };
             await saveBoardConfig();
         }
@@ -1281,7 +1286,8 @@ async function saveBoardConfig() {
         horariumBlocks: state.boardConfig.horariumBlocks,
         horariumSettings: state.boardConfig.horariumSettings,
         horariumIgnoredEventIds: state.boardConfig.horariumIgnoredEventIds || [],
-        horariumForceBusyEventIds: state.boardConfig.horariumForceBusyEventIds || []
+        horariumForceBusyEventIds: state.boardConfig.horariumForceBusyEventIds || [],
+        horariumSkippedOccurrences: state.boardConfig.horariumSkippedOccurrences || []
     };
 
     const req = state.configThoughtId
@@ -2078,12 +2084,12 @@ function renderHourlyCalendar() {
                 const timeTxt = format12HourTime(minutesToTimeStr(ev.startMins));
                 const prefix = isHorarium ? '🔄 ' : '';
                 const tagHtml = isHorarium
-                    ? '<span class="wc-gcal-horarium-tag">Horarium</span>'
+                    ? '<span class="wc-gcal-horarium-tag">Routine</span>'
                     : (isIgnored
                         ? '<span class="wc-gcal-free-tag">Ignored</span>'
                         : (isFree ? '<span class="wc-gcal-free-tag">Free</span>' : ''));
                 block.innerHTML = `<span class="wc-gcal-block-time">${escapeHtml(timeTxt)}</span>${prefix}${escapeHtml(ev.summary)}${tagHtml}`;
-                block.title = `${ev.summary}\n${timeTxt} – ${format12HourTime(minutesToTimeStr(ev.endMins))}\nCalendar: ${ev.calendarName}\nClick for details or Busy/Free toggle`;
+                block.title = `${ev.summary}\n${timeTxt} – ${format12HourTime(minutesToTimeStr(ev.endMins))}\nCalendar: ${ev.calendarName}\n${isHorarium ? 'Recurring Routine — click to edit rules' : 'Click for details or Busy/Free toggle'}`;
                 block.addEventListener('click', () => {
                     if (isHorarium) openHorariumDialog();
                     else openGcalEventDialog(ev);
@@ -5734,7 +5740,7 @@ async function runHorariumAutoPack({ showSummaryDialog = true } = {}) {
     const horizonDays = Number(state.boardConfig.horariumSettings?.horizonDays) === 7 ? 7 : 14;
     const startDate = getLocalDateStr(state.weekStart);
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York';
-    setCalSyncStatus(`Auto-blocking ${horizonDays}d Horarium…`);
+    setCalSyncStatus(`Auto-blocking ${horizonDays}d Routines…`);
 
     try {
         const res = await syncGoogleCall({
@@ -5746,6 +5752,7 @@ async function runHorariumAutoPack({ showSummaryDialog = true } = {}) {
             conflictCalendarIds: state.boardConfig.enabledCalendarIds,
             ignoredEventIds: state.boardConfig.horariumIgnoredEventIds || [],
             forceBusyEventIds: state.boardConfig.horariumForceBusyEventIds || [],
+            skippedOccurrences: state.boardConfig.horariumSkippedOccurrences || [],
             blocks: state.boardConfig.horariumBlocks || createDefaultHorariumBlocks()
         });
         state.lastPackResult = res;
@@ -5855,37 +5862,52 @@ function showHorariumConflictsDialog(res) {
         dom.conflictsCatchup.hidden = true;
     }
 
-    // Section 1: Shared / Other Calendar Conflicts (only these get "Not Mine (I'm Free)")
+    // Section 1: Shared / Other Calendar Conflicts
     dom.conflictsList.innerHTML = '';
     if (sharedConflicts.length > 0) {
         const hdr = document.createElement('div');
         hdr.className = 'wc-conflicts-section-title';
-        hdr.textContent = 'Shared / Friary Calendar Conflicts (Not Yours?)';
+        hdr.textContent = 'Friary / Shared Calendar Conflicts';
         dom.conflictsList.appendChild(hdr);
 
         for (const c of sharedConflicts) {
             dom.conflictsList.appendChild(createConflictCardElement({
                 date: c.date,
+                blockId: c.blockId,
+                blockTitle: c.blockTitle,
+                preferredTime: c.preferredTime,
+                conflictSummary: c.conflictSummary,
+                conflictTime: c.conflictTime,
+                conflictCalendarName: c.conflictCalendarName,
                 head: `${formatShortDate(c.date)} · ${c.blockTitle} (${c.preferredTime})`,
                 detail: `Blocked by "${c.conflictSummary}" (${c.conflictTime || 'Busy'}) on ${c.conflictCalendarName}`,
                 eventId: c.conflictEventId,
                 recurringId: c.conflictRecurringId,
                 allowNotMine: true,
+                allowSkipThisTime: true,
+                allowExemption: true,
                 isShifted: false
             }));
         }
     }
 
-    // Section 2: Your Own Primary Calendar Conflicts (compact collapsed summary)
+    // Section 2: Your Own Primary Calendar Conflicts (compact collapsed summary with Skip / Exemption options)
     if (ownConflicts.length > 0) {
         const details = document.createElement('details');
         details.className = 'wc-own-conflicts-details';
-        details.innerHTML = `<summary>Skipped around your own calendar events (${ownConflicts.length}) — click to view</summary>`;
+        details.innerHTML = `<summary>Skipped around your own calendar / Horarium events (${ownConflicts.length}) — click to view</summary>`;
         const list = document.createElement('div');
         list.className = 'wc-own-conflicts-list';
         for (const c of ownConflicts) {
             const row = document.createElement('div');
-            row.textContent = `${formatShortDate(c.date)}: ${c.blockTitle} (${c.preferredTime}) — respected "${c.conflictSummary}" (${c.conflictTime || 'Busy'})`;
+            row.className = 'wc-own-conflict-row';
+            const txt = document.createElement('span');
+            txt.textContent = `${formatShortDate(c.date)}: ${c.blockTitle} (${c.preferredTime}) — respected "${c.conflictSummary}" (${c.conflictTime || 'Busy'})`;
+            const btns = document.createElement('div');
+            btns.className = 'wc-conflict-actions';
+            btns.appendChild(createSkipThisTimeButton(c.blockId, c.date, row));
+            btns.appendChild(createAskExemptionButton(c));
+            row.append(txt, btns);
             list.appendChild(row);
         }
         details.appendChild(list);
@@ -5905,11 +5927,15 @@ function showHorariumConflictsDialog(res) {
         for (const s of sharedShifted) {
             dom.shiftedList.appendChild(createConflictCardElement({
                 date: s.date,
+                blockId: s.blockId,
+                blockTitle: s.blockTitle,
                 head: `${formatShortDate(s.date)} · ${s.blockTitle}: ${s.originalTime} → ${s.shiftedTime}`,
                 detail: `Moved around "${s.reasonSummary}" on ${s.reasonCalendarName}`,
                 eventId: s.reasonEventId,
                 recurringId: s.reasonRecurringId,
                 allowNotMine: true,
+                allowSkipThisTime: false,
+                allowExemption: false,
                 isShifted: true
             }));
         }
@@ -5920,7 +5946,79 @@ function showHorariumConflictsDialog(res) {
     if (!dom.conflictsDialog.open) dom.conflictsDialog.showModal();
 }
 
-function createConflictCardElement({ head, detail, eventId, recurringId, allowNotMine = false, isShifted }) {
+function createSkipThisTimeButton(blockId, dateStr, containerEl) {
+    const skipBtn = document.createElement('button');
+    skipBtn.type = 'button';
+    skipBtn.className = 'wc-btn wc-btn-ghost wc-btn-xs';
+    skipBtn.textContent = 'Skip This Time';
+    skipBtn.title = 'Skip this routine on this date only and do not prompt about it again';
+    skipBtn.addEventListener('click', async () => {
+        skipBtn.disabled = true;
+        skipBtn.textContent = 'Skipped';
+        const key = `${blockId}::${dateStr}`;
+        const set = new Set(state.boardConfig.horariumSkippedOccurrences || []);
+        set.add(key);
+        // Prune skipped keys older than 30 days so config stays small
+        const cutoff = getLocalDateStr(addDays(new Date(), -30));
+        state.boardConfig.horariumSkippedOccurrences = Array.from(set).filter(k => {
+            const d = k.split('::')[1] || '';
+            return !d || d >= cutoff;
+        });
+        await saveBoardConfig();
+        if (containerEl) containerEl.remove();
+    });
+    return skipBtn;
+}
+
+function createAskExemptionButton(c) {
+    const exBtn = document.createElement('button');
+    exBtn.type = 'button';
+    exBtn.className = 'wc-btn wc-btn-ghost wc-btn-xs';
+    exBtn.textContent = '🙏 Ask for Exemption';
+    exBtn.title = 'Create a task to ask the Superior for exemption from this community/Horarium event (status: pending)';
+    exBtn.addEventListener('click', async () => {
+        exBtn.disabled = true;
+        exBtn.textContent = 'Creating Task…';
+        try {
+            const evDate = parseLocalDate(c.date);
+            const todayStr = getLocalDateStr();
+            const dayBeforeStr = evDate ? getLocalDateStr(addDays(evDate, -1)) : todayStr;
+            const dueDate = dayBeforeStr >= todayStr ? dayBeforeStr : todayStr;
+            const summary = `Ask Superior for exemption: "${c.conflictSummary}" (${formatShortDate(c.date)})`;
+            const notes = `Exemption requested (PENDING) so I can keep ${c.blockTitle} (${c.preferredTime}) on ${formatShortDate(c.date)}.\n\nConflicting community/Horarium event: "${c.conflictSummary}" (${c.conflictTime || 'Busy'}) on ${c.conflictCalendarName || 'Calendar'}.`;
+            const res = await trackSave(apiCall({
+                action: 'add',
+                content: summary,
+                metadata: {
+                    type: 'task',
+                    status: 'pending',
+                    summary,
+                    notes,
+                    due_date: dueDate,
+                    priority: 'high',
+                    project: 'inbox'
+                }
+            }));
+            const created = res.thought || res.updated;
+            if (created) {
+                state.thoughts.unshift(created);
+                renderBoard();
+            }
+            exBtn.textContent = '⏳ Exemption Task Created';
+            setCalSyncStatus(`✓ Created exemption task for ${formatShortDate(c.date)}`);
+        } catch (err) {
+            exBtn.disabled = false;
+            exBtn.textContent = '⚠ Retry Exemption';
+            setCalSyncStatus(`⚠ Task create failed: ${err.message}`, true);
+        }
+    });
+    return exBtn;
+}
+
+function createConflictCardElement({
+    date, blockId, blockTitle, preferredTime, conflictSummary, conflictTime, conflictCalendarName,
+    head, detail, eventId, recurringId, allowNotMine = false, allowSkipThisTime = false, allowExemption = false, isShifted
+}) {
     const card = document.createElement('div');
     card.className = `wc-conflict-card${isShifted ? ' is-shifted' : ''}`;
 
@@ -5932,10 +6030,10 @@ function createConflictCardElement({ head, detail, eventId, recurringId, allowNo
     `;
     card.appendChild(info);
 
-    if (allowNotMine && (eventId || recurringId)) {
-        const actions = document.createElement('div');
-        actions.className = 'wc-conflict-actions';
+    const actions = document.createElement('div');
+    actions.className = 'wc-conflict-actions';
 
+    if (allowNotMine && (eventId || recurringId)) {
         const freeBtn = document.createElement('button');
         freeBtn.type = 'button';
         freeBtn.className = 'wc-btn wc-btn-primary wc-btn-xs';
@@ -5957,6 +6055,19 @@ function createConflictCardElement({ head, detail, eventId, recurringId, allowNo
             await runHorariumAutoPack({ showSummaryDialog: true });
         });
         actions.appendChild(freeBtn);
+    }
+
+    if (allowSkipThisTime && blockId && date) {
+        actions.appendChild(createSkipThisTimeButton(blockId, date, card));
+    }
+
+    if (allowExemption && date) {
+        actions.appendChild(createAskExemptionButton({
+            date, blockId, blockTitle, preferredTime, conflictSummary, conflictTime, conflictCalendarName
+        }));
+    }
+
+    if (actions.children.length > 0) {
         card.appendChild(actions);
     }
 
@@ -5996,12 +6107,12 @@ function openGcalEventDialog(ev) {
     const canWrite = Boolean(ev.isPrimary || ev.accessRole === 'owner' || ev.accessRole === 'writer');
 
     const effectiveStatus = isIgnored
-        ? 'Ignored for Horarium (treated as Free for you)'
+        ? 'Ignored for Routines (treated as Free for you)'
         : (isForcedBusy
-            ? 'Forced Busy for Horarium (blocks Horarium even though Google Calendar says Free)'
+            ? 'Forced Busy for Routines (blocks Routines even though Google Calendar says Free)'
             : (ev.transparency === 'free'
-                ? 'Google Calendar says FREE (dotted outline — Horarium & task cards can overlap it)'
-                : 'Google Calendar says BUSY (solid — Horarium respects this time)'));
+                ? 'Google Calendar says FREE (dotted outline — Routines & task cards can overlap it)'
+                : 'Google Calendar says BUSY (solid — Routines respect this Horarium/event time)'));
     dom.gcalEvStatusNote.textContent = `Current status: ${effectiveStatus}`;
 
     dom.gcalEvActions.innerHTML = '';
@@ -6043,7 +6154,7 @@ function openGcalEventDialog(ev) {
         const notMineBtn = document.createElement('button');
         notMineBtn.type = 'button';
         notMineBtn.className = 'wc-btn wc-btn-ghost wc-btn-xs';
-        notMineBtn.textContent = isIgnored ? '↩ Stop Ignoring (Restore)' : "✓ Not Mine (I'm Free — Ignore in Horarium)";
+        notMineBtn.textContent = isIgnored ? '↩ Stop Ignoring (Restore)' : "✓ Not Mine (I'm Free — Ignore in Routines)";
         notMineBtn.addEventListener('click', async () => {
             if (isIgnored) {
                 ignoredSet.delete(keyId);
@@ -6095,11 +6206,11 @@ function openGcalEventDialog(ev) {
 async function clearHorariumRangeAction() {
     const horizonDays = Number(dom.horariumHorizonSelect?.value || state.boardConfig.horariumSettings?.horizonDays) === 7 ? 7 : 14;
     const startDate = getLocalDateStr(state.weekStart);
-    if (!confirm(`Remove all Horarium-packed blocks from Google Calendar for ${horizonDays} days starting ${formatShortDate(startDate)}?\n\n(Your Friary events and manual ⏱ War Chart task blocks will NOT be touched.)`)) {
+    if (!confirm(`Remove all Routine-packed blocks from Google Calendar for ${horizonDays} days starting ${formatShortDate(startDate)}?\n\n(Your Friary Horarium events and manual ⏱ War Chart task blocks will NOT be touched.)`)) {
         return;
     }
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York';
-    setCalSyncStatus(`Clearing ${horizonDays}d Horarium…`);
+    setCalSyncStatus(`Clearing ${horizonDays}d Routines…`);
     if (dom.horariumClearRangeBtn) dom.horariumClearRangeBtn.disabled = true;
     try {
         const res = await syncGoogleCall({
@@ -6111,7 +6222,7 @@ async function clearHorariumRangeAction() {
         });
         if (dom.horariumDialog?.open) dom.horariumDialog.close();
         await loadGoogleCalendarWeek(true);
-        setCalSyncStatus(`✓ Cleared ${res.deleted || 0} Horarium blocks`);
+        setCalSyncStatus(`✓ Cleared ${res.deleted || 0} Routine blocks`);
     } catch (err) {
         console.error('Clear Horarium range failed:', err);
         setCalSyncStatus(`⚠ Clear failed: ${err.message}`, true);
@@ -6157,7 +6268,7 @@ function initHorariumUI() {
         state.horariumDraftBlocks.push({
             id: `h_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             emoji: '✨',
-            title: 'New Habit Block',
+            title: 'New Routine Block',
             startTime: '16:00',
             endTime: '16:30',
             days: [1, 2, 3, 4, 5],
@@ -6176,7 +6287,7 @@ function initHorariumUI() {
     });
 
     dom.horariumResetBtn?.addEventListener('click', () => {
-        if (!confirm('Reset all Horarium rows back to your finalized ADHD Horarium defaults?')) return;
+        if (!confirm('Reset all Routine rows back to your finalized defaults?')) return;
         state.horariumDraftBlocks = createDefaultHorariumBlocks();
         renderHorariumEditorList();
     });

@@ -6,6 +6,16 @@
 
 This file contains the persistent record of all completed tasks, architectural updates, and styling changes made to the Maximus PWA.
 
+## [v151] - 2026-12-20
+
+### Polish & Feature: "Routines" Nomenclature (vs. Friary Horarium), "Skip This Time" & "Ask for Exemption"
+- **Changes**:
+  - **Nomenclature Alignment (`warchart.html`, `warchart.js`, `sync-google/index.ts`)**: Reserved **Horarium** strictly for the obligatory Friary/community schedule and renamed all flowing personal blocks across the War Chart UI to **Routines** (`⚡ Auto-Block Routines`, `⚙ Routines`, `Routine` calendar badge, `Routines Pack Summary & Conflicts`).
+  - **`Skip This Time` Conflict Action**: Added one-click **`Skip This Time`** on conflict cards to intentionally skip a routine on a single date (`horariumSkippedOccurrences` persisted in `warchart_config` and auto-pruned after 30 days) so future packs don't re-prompt.
+  - **`🙏 Ask for Exemption` Conflict Action**: Added one-click **`Ask for Exemption`** on both Friary and own-calendar Horarium conflicts—automatically creates a high-priority pending task (`Ask Superior for exemption: "<Event>" (<Date>)`) due the day before the event so it lands right in War Chart Inbox and Google Tasks.
+
+---
+
 ## [v150] - 2026-12-20
 
 ### Feature: Clickable Event Busy/Free Inspector, Shorter Friary-Only Conflict Review & 1-Click M2M Swaps
