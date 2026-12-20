@@ -514,7 +514,8 @@ const state = {
         horariumSettings: { ...DEFAULT_HORARIUM_SETTINGS },
         horariumIgnoredEventIds: [],
         horariumForceBusyEventIds: [],
-        horariumSkippedOccurrences: []
+        horariumSkippedOccurrences: [],
+        horariumApprovedSwaps: []
     },
     horariumPacking: false,
     horariumDraftBlocks: [],
@@ -1191,6 +1192,9 @@ async function loadAllData() {
                     : [],
                 horariumSkippedOccurrences: Array.isArray(wcConfigThought.metadata.horariumSkippedOccurrences)
                     ? wcConfigThought.metadata.horariumSkippedOccurrences
+                    : [],
+                horariumApprovedSwaps: Array.isArray(wcConfigThought.metadata.horariumApprovedSwaps)
+                    ? wcConfigThought.metadata.horariumApprovedSwaps
                     : []
             };
             const existingKeys = new Set(state.boardConfig.columns.map(c => c.key));
@@ -1239,7 +1243,8 @@ async function loadAllData() {
                 horariumSettings: { ...DEFAULT_HORARIUM_SETTINGS },
                 horariumIgnoredEventIds: [],
                 horariumForceBusyEventIds: [],
-                horariumSkippedOccurrences: []
+                horariumSkippedOccurrences: [],
+                horariumApprovedSwaps: []
             };
             await saveBoardConfig();
         }
@@ -1287,7 +1292,8 @@ async function saveBoardConfig() {
         horariumSettings: state.boardConfig.horariumSettings,
         horariumIgnoredEventIds: state.boardConfig.horariumIgnoredEventIds || [],
         horariumForceBusyEventIds: state.boardConfig.horariumForceBusyEventIds || [],
-        horariumSkippedOccurrences: state.boardConfig.horariumSkippedOccurrences || []
+        horariumSkippedOccurrences: state.boardConfig.horariumSkippedOccurrences || [],
+        horariumApprovedSwaps: state.boardConfig.horariumApprovedSwaps || []
     };
 
     const req = state.configThoughtId
@@ -5753,6 +5759,7 @@ async function runHorariumAutoPack({ showSummaryDialog = true } = {}) {
             ignoredEventIds: state.boardConfig.horariumIgnoredEventIds || [],
             forceBusyEventIds: state.boardConfig.horariumForceBusyEventIds || [],
             skippedOccurrences: state.boardConfig.horariumSkippedOccurrences || [],
+            approvedSwaps: state.boardConfig.horariumApprovedSwaps || [],
             blocks: state.boardConfig.horariumBlocks || createDefaultHorariumBlocks()
         });
         state.lastPackResult = res;
@@ -5818,6 +5825,7 @@ function showHorariumConflictsDialog(res) {
             for (const sw of swaps) {
                 const card = document.createElement('div');
                 card.className = 'wc-swap-card';
+                card.dataset.swapDate = sw.date;
                 card.innerHTML = `
                     <div class="wc-conflict-info">
                         <div class="wc-conflict-head">${escapeHtml(formatShortDate(sw.date))} · Move 🥇 Mary to the Moon → ${escapeHtml(sw.slotLabel)}</div>
@@ -5844,7 +5852,25 @@ function showHorariumConflictsDialog(res) {
                             blockTitle: '🥇 Mary to the Moon — Protected Deep Block',
                             blockId: 'm2m_deep_block'
                         });
-                        btn.textContent = '✓ Swapped!';
+                        // Persist approved swap so future Auto-Block runs remember it and never re-ask
+                        const cutoff = getLocalDateStr(addDays(new Date(), -30));
+                        const existingSwaps = (state.boardConfig.horariumApprovedSwaps || []).filter(
+                            s => s && s.date >= cutoff && !(s.date === sw.date && s.blockId === 'm2m_deep_block')
+                        );
+                        existingSwaps.push({
+                            date: sw.date,
+                            blockId: 'm2m_deep_block',
+                            startTime: sw.startTime,
+                            endTime: sw.endTime,
+                            sacrificeBlockIds: sw.sacrificeBlockIds
+                        });
+                        state.boardConfig.horariumApprovedSwaps = existingSwaps;
+                        await saveBoardConfig();
+                        btn.textContent = '✓ Swapped & Saved!';
+                        // Remove other swap cards for this same date so it's clear it's resolved
+                        swapListEl.querySelectorAll('.wc-swap-card').forEach(el => {
+                            if (el !== card && el.dataset.swapDate === sw.date) el.remove();
+                        });
                         await loadGoogleCalendarWeek(true);
                     } catch (err) {
                         btn.disabled = false;

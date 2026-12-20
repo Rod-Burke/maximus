@@ -6,6 +6,15 @@
 
 This file contains the persistent record of all completed tasks, architectural updates, and styling changes made to the Maximus PWA.
 
+## [v152] - 2026-12-20
+
+### Fix: Persist Approved Mary to the Moon Swaps Across Re-Runs
+- **Changes**:
+  - **Persisted Approved Swaps (`warchart.js`, `sync-google/index.ts`)**: Clicking **`✓ Approve Swap`** now saves the approved swap (`{ date, blockId, startTime, endTime, sacrificeBlockIds }`) in `warchart_config.horariumApprovedSwaps` (auto-pruned after 30 days) and passes `approvedSwaps` to `pack_horarium`. Future **`⚡ Auto-Block Routines`** runs automatically honor approved swaps, skip the sacrificed routine(s) on that date, and never re-prompt for that day.
+  - **Clearer `1w | 2w` Tooltip (`warchart.html`)**: Clarified that `1w | 2w` sets how many weeks ahead Auto-Block writes onto Google Calendar (while the Hourly view shows 1 week at a time; use `>` to view Week 2).
+
+---
+
 ## [v151] - 2026-12-20
 
 ### Polish & Feature: "Routines" Nomenclature (vs. Friary Horarium), "Skip This Time" & "Ask for Exemption"

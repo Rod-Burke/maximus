@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="warchart.css?v=151">
+    <link rel="stylesheet" href="warchart.css?v=152">
 </head>
 <body>
     <!-- Login Dialog (shown only when unauthenticated) -->
@@ -48,7 +48,7 @@
                 <div class="wc-brand">
                     <span class="wc-logo-sym" aria-hidden="true">✞</span>
                     <h1>War Chart</h1>
-                    <span id="wc-version-badge" class="wc-version-badge" title="Maximus War Chart version">v151</span>
+                    <span id="wc-version-badge" class="wc-version-badge" title="Maximus War Chart version">v152</span>
                 </div>
 
                 <!-- Board Switcher: Life War Chart <-> M2M Studio -->
@@ -228,9 +228,9 @@
                     </div>
                     <button type="button" id="wc-cal-sync-btn" class="wc-btn wc-btn-ghost wc-btn-xs" title="Refresh Google Calendar events">↻ Sync</button>
                     <div class="wc-horarium-bar" role="group" aria-label="Routines auto-blocker">
-                        <div class="wc-segmented wc-horarium-horizon" role="group" aria-label="Auto-block horizon">
-                            <button type="button" class="wc-seg-btn" data-horarium-days="7" title="Auto-block 1 week (7 days)">1w</button>
-                            <button type="button" class="wc-seg-btn active" data-horarium-days="14" title="Auto-block 2 weeks (14 days)">2w</button>
+                        <div class="wc-segmented wc-horarium-horizon" role="group" aria-label="Auto-block pack range">
+                            <button type="button" class="wc-seg-btn" data-horarium-days="7" title="Pack range: Auto-Block writes 1 week (7 days) onto Google Calendar (use &gt; arrow to view next week)">1w</button>
+                            <button type="button" class="wc-seg-btn active" data-horarium-days="14" title="Pack range: Auto-Block writes 2 weeks (14 days) onto Google Calendar (use &gt; arrow to view Week 2)">2w</button>
                         </div>
                         <button type="button" id="wc-horarium-pack-btn" class="wc-btn wc-btn-horarium wc-btn-xs" title="Auto-block your enabled Routines around the fixed Friary Horarium (zero duplicates)">⚡ Auto-Block Routines</button>
                         <button type="button" id="wc-horarium-edit-btn" class="wc-btn wc-btn-ghost wc-btn-xs" title="Edit recurring Routines, times, and conflict rules">⚙ Routines</button>
@@ -799,7 +799,7 @@
         </div>
     </dialog>
 
-    <script src="media-capture.js?v=151"></script>
-    <script src="warchart.js?v=151"></script>
+    <script src="media-capture.js?v=152"></script>
+    <script src="warchart.js?v=152"></script>
 </body>
 </html>
