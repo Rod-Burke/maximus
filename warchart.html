@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="warchart.css?v=152">
+    <link rel="stylesheet" href="warchart.css?v=153">
 </head>
 <body>
     <!-- Login Dialog (shown only when unauthenticated) -->
@@ -48,7 +48,7 @@
                 <div class="wc-brand">
                     <span class="wc-logo-sym" aria-hidden="true">✞</span>
                     <h1>War Chart</h1>
-                    <span id="wc-version-badge" class="wc-version-badge" title="Maximus War Chart version">v152</span>
+                    <span id="wc-version-badge" class="wc-version-badge" title="Maximus War Chart version">v153</span>
                 </div>
 
                 <!-- Board Switcher: Life War Chart <-> M2M Studio -->
@@ -353,6 +353,11 @@
                         <option value="yearly">Yearly</option>
                     </select>
                 </div>
+            </div>
+
+            <div class="wc-field" style="flex-direction: row; align-items: center; gap: 0.55rem; padding: 0.25rem 0;">
+                <input type="checkbox" id="wc-detail-fill-in" style="width: 16px; height: 16px; cursor: pointer;">
+                <label for="wc-detail-fill-in" style="margin: 0; cursor: pointer; font-weight: 500;">⚡ Quick Fill-In (2–5 min) — show in Saint Max HUD #3 without moving this task</label>
             </div>
 
             <div id="wc-detail-time-row" class="wc-form-grid-3">
@@ -799,7 +804,7 @@
         </div>
     </dialog>
 
-    <script src="media-capture.js?v=152"></script>
-    <script src="warchart.js?v=152"></script>
+    <script src="media-capture.js?v=153"></script>
+    <script src="warchart.js?v=153"></script>
 </body>
 </html>

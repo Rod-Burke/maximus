@@ -667,6 +667,7 @@ const dom = {
     detailDueDate: document.getElementById('wc-detail-due-date'),
     detailClearDate: document.getElementById('wc-detail-clear-date'),
     detailPriority: document.getElementById('wc-detail-priority'),
+    detailFillIn: document.getElementById('wc-detail-fill-in'),
     detailRecurrence: document.getElementById('wc-detail-recurrence'),
     detailTimeRow: document.getElementById('wc-detail-time-row'),
     detailStartTime: document.getElementById('wc-detail-start-time'),
@@ -4191,6 +4192,7 @@ function openTaskDetailDialog(taskId) {
     dom.detailTaskStatusField.hidden = type !== 'task';
     dom.detailDueDate.value = m.due_date || '';
     dom.detailPriority.value = m.priority || 'normal';
+    if (dom.detailFillIn) dom.detailFillIn.checked = Boolean(m.warchart_fill_in);
     dom.detailRecurrence.value = m.recurrence || '';
     dom.detailStartTime.value = m.start_time || '';
     dom.detailEndTime.value = m.end_time || '';
@@ -4286,6 +4288,7 @@ dom.detailForm.addEventListener('submit', async (e) => {
         workspace_scope: workspaceScope,
         due_date: dom.detailDueDate.value || null,
         priority: dom.detailPriority.value,
+        warchart_fill_in: dom.detailFillIn ? Boolean(dom.detailFillIn.checked) : Boolean(task.metadata?.warchart_fill_in),
         recurrence: dom.detailRecurrence.value || null,
         start_time: dom.detailStartTime.value || null,
         end_time: dom.detailEndTime.value || null,

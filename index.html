@@ -8,7 +8,7 @@
     <meta name="theme-color" content="#1a1a2e">
     <link rel="icon" type="image/svg+xml" href="icon.svg">
     <link rel="apple-touch-icon" href="icon.svg">
-    <link rel="stylesheet" href="style.css?v=152">
+    <link rel="stylesheet" href="style.css?v=153">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
@@ -51,6 +51,13 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
                         <circle cx="12" cy="13" r="4"/>
+                    </svg>
+                </button>
+                <button id="hud-btn" class="icon-btn" title="1-2-3 HUD (Quick Focus)" aria-label="Open 1-2-3 Focus HUD">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="9"/>
+                        <circle cx="12" cy="12" r="5"/>
+                        <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
                     </svg>
                 </button>
                 <a id="warchart-btn" href="warchart.html" class="icon-btn" title="War Chart" aria-label="Open War Chart" style="text-decoration: none;">
@@ -153,10 +160,124 @@
                 </div>
             </div>
             
+            <div id="hud-peek-strip" class="hud-peek-strip" role="button" tabindex="0" title="Open 1-2-3 Focus HUD">
+                <span class="hud-peek-badge">🥇 #1</span>
+                <span id="hud-peek-text" class="hud-peek-text">Tap to set your #1 mission</span>
+                <span id="hud-peek-timer" class="hud-peek-timer hidden"></span>
+                <span class="hud-peek-arrow">›</span>
+            </div>
+
             <div id="chat-output" class="chat-output">
                 <!-- AI Responses appear here -->
             </div>
         </main>
+
+        <!-- 1-2-3 Focus HUD Panel (hidden by default) -->
+        <div id="hud-panel" class="history-panel hud-panel hidden">
+            <div class="history-header hud-header">
+                <div class="hud-header-left">
+                    <h2>🎯 1-2-3 HUD</h2>
+                    <button id="hud-sync-pill" class="hud-sync-pill" title="Click to sync with Google Tasks now">● Ready</button>
+                </div>
+                <div style="display: flex; gap: 0.5rem; align-items: center;">
+                    <button class="icon-btn quick-capture-trigger" title="Quick Capture">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <path d="M12 5v14M5 12h14"/>
+                        </svg>
+                    </button>
+                    <button id="close-hud" class="icon-btn" title="Close HUD">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="hud-body">
+                <!-- #1 PRIMARY -->
+                <section class="hud-card hud-card-primary">
+                    <div class="hud-card-label">
+                        <span>🥇 #1 PRIMARY</span>
+                        <span id="hud-primary-tag" class="hud-card-tag hidden"></span>
+                    </div>
+                    <div id="hud-primary-text" class="hud-card-text">Tap Swap to pick your ONE mission right now.</div>
+                    <div id="hud-timer-row" class="hud-timer-row">
+                        <span id="hud-timer-display" class="hud-timer-display">Timer idle</span>
+                        <div class="hud-timer-chips">
+                            <button type="button" class="hud-chip" data-hud-mins="25">25m</button>
+                            <button type="button" class="hud-chip" data-hud-mins="45">45m</button>
+                            <button type="button" class="hud-chip" data-hud-mins="90">90m</button>
+                            <button type="button" id="hud-timer-stop" class="hud-chip hud-chip-danger hidden">Stop</button>
+                        </div>
+                    </div>
+                    <div class="hud-card-actions">
+                        <button type="button" id="hud-primary-done" class="hud-btn hud-btn-done">✓ Done</button>
+                        <button type="button" id="hud-primary-swap" class="hud-btn hud-btn-ghost">Swap / Edit</button>
+                    </div>
+                </section>
+
+                <!-- #2 SECONDARY -->
+                <section class="hud-card hud-card-secondary">
+                    <div class="hud-card-label">
+                        <span>🥈 #2 SECONDARY</span>
+                        <span id="hud-secondary-tag" class="hud-card-tag hidden"></span>
+                    </div>
+                    <div id="hud-secondary-text" class="hud-card-text">Nothing queued next.</div>
+                    <div class="hud-card-actions">
+                        <button type="button" id="hud-secondary-promote" class="hud-btn hud-btn-promote">↑ Make #1</button>
+                        <button type="button" id="hud-secondary-done" class="hud-btn hud-btn-done">✓ Done</button>
+                        <button type="button" id="hud-secondary-swap" class="hud-btn hud-btn-ghost">Swap</button>
+                    </div>
+                </section>
+
+                <!-- #3 QUICK FILL-IN / MICRO-ROUTINES (ONE AT A TIME) -->
+                <section class="hud-card hud-card-fillin">
+                    <div class="hud-card-label">
+                        <span>⚡ #3 QUICK FILL-IN (2–5 min)</span>
+                        <span id="hud-fillin-kind" class="hud-card-tag">Micro-Routine</span>
+                    </div>
+                    <div id="hud-fillin-text" class="hud-card-text">Clear 10 things off desk</div>
+                    <div class="hud-card-actions">
+                        <button type="button" id="hud-fillin-done" class="hud-btn hud-btn-done">✓ Done</button>
+                        <button type="button" id="hud-fillin-next" class="hud-btn hud-btn-ghost">↻ Next</button>
+                    </div>
+                    <div id="hud-fillin-meta" class="hud-fillin-meta"></div>
+                </section>
+
+                <!-- Collapsible Micro-Routines Manager -->
+                <details class="hud-manage-details">
+                    <summary>⚙ Daily Micro-Routines &amp; Quick Fill-Ins (<span id="hud-routine-progress">0/0</span> today)</summary>
+                    <div id="hud-routines-list" class="hud-routines-list"></div>
+                    <form id="hud-add-routine-form" class="hud-add-routine-form">
+                        <input type="text" id="hud-add-routine-input" placeholder="Add a 2–5 min micro-routine..." maxlength="120" />
+                        <button type="submit" class="hud-btn hud-btn-ghost">+ Add</button>
+                    </form>
+                </details>
+            </div>
+        </div>
+
+        <!-- HUD Slot Picker Overlay -->
+        <div id="hud-picker-overlay" class="quick-capture-overlay hidden">
+            <div class="quick-capture-card hud-picker-card">
+                <div class="quick-capture-header">
+                    <span id="hud-picker-title">Set #1 Primary</span>
+                    <button id="hud-picker-close" class="icon-btn" type="button">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+                <form id="hud-picker-custom-form" class="hud-picker-custom-form">
+                    <input type="text" id="hud-picker-custom-input" placeholder="Type a mission or pick a task below..." autocomplete="off" />
+                    <button type="submit" class="quick-capture-submit">Set</button>
+                </form>
+                <input type="text" id="hud-picker-search" class="search-input hud-picker-search" placeholder="Filter tasks..." />
+                <div id="hud-picker-list" class="hud-picker-list"></div>
+                <div class="hud-picker-footer">
+                    <button type="button" id="hud-picker-clear" class="hud-btn hud-btn-ghost">Clear Slot</button>
+                </div>
+            </div>
+        </div>
 
         <!-- History Panel (hidden by default) -->
         <div id="history-panel" class="history-panel hidden">
@@ -208,6 +329,7 @@
                              <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                          </svg>
                      </button>
+                     <span id="tasks-sync-pill" class="hud-sync-pill" title="Last Google Tasks sync">● Ready</span>
                      <button id="sync-tasks" class="ct-copy-btn" title="Sync with Google" style="padding: 0.4rem 0.8rem; border-radius: 20px; font-weight: 600;">
                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" style="flex-shrink: 0;">
                              <polyline points="17 1 21 5 17 9"></polyline>
@@ -779,7 +901,7 @@
 
     <!-- PWA Update Notification Toast -->
     <div id="update-toast" class="update-toast hidden">
-        <span class="update-toast-text">Maximus has been updated (<span id="update-toast-version">v152</span>).</span>
+        <span class="update-toast-text">Maximus has been updated (<span id="update-toast-version">v153</span>).</span>
         <button id="update-toast-btn">Reload</button>
     </div>
 
@@ -841,8 +963,8 @@
         </div>
     </div>
 
-    <script src="media-capture.js?v=152"></script>
-    <script src="app.js?v=152"></script>
+    <script src="media-capture.js?v=153"></script>
+    <script src="app.js?v=153"></script>
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('sw.js').then(reg => {

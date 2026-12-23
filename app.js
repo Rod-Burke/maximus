@@ -3267,6 +3267,9 @@ async function startLiveVoice() {
         const setupPayload = {
             setup: {
                 model: 'models/gemini-2.5-flash-native-audio-latest',
+                contextWindowCompression: {
+                    slidingWindow: {}
+                },
                 generationConfig: {
                     responseModalities: ['AUDIO'],
                     speechConfig: {
@@ -6060,7 +6063,7 @@ document.getElementById('install-close-btn')?.addEventListener('click', () => {
 
 // --- DYNAMIC VERSION ---
 const appScript = document.querySelector('script[src*="app.js"]');
-let versionStr = 'v152';
+let versionStr = 'v153';
 if (appScript) {
     const srcAttr = appScript.getAttribute('src') || appScript.src || '';
     const parts = srcAttr.split('?');
@@ -6439,3 +6442,716 @@ function initPhotoCaptureUI() {
     });
 }
 initPhotoCaptureUI();
+
+// ============================================================================
+// MAXIMUS PWA v153: AUTO GOOGLE TASKS SYNC + 1-2-3 FOCUS HUD
+// ============================================================================
+
+const AUTO_SYNC_COOLDOWN_MS = 5 * 60 * 1000;   // 5 min cooldown for focus/boot
+const AUTO_SYNC_INTERVAL_MS = 10 * 60 * 1000;  // 10 min background interval while visible
+const AUTO_SYNC_DEBOUNCE_MS = 3000;            // 3s debounce after local mutations
+const LAST_SYNC_STORAGE_KEY = 'maximus_last_google_sync_ts';
+const HUD_LOCAL_STORAGE_KEY = 'maximus_hud_state_v1';
+const HUD_TIMER_END_KEY = 'maximus_hud_timer_end_ts';
+
+let isAutoSyncing = false;
+let autoSyncDebounceTimer = null;
+
+function formatShortTime(ts) {
+    try {
+        return new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    } catch {
+        return '';
+    }
+}
+
+function updateSyncPills(state, text) {
+    const pills = [
+        document.getElementById('hud-sync-pill'),
+        document.getElementById('tasks-sync-pill')
+    ].filter(Boolean);
+    pills.forEach(pill => {
+        pill.classList.remove('is-synced', 'is-syncing', 'is-error');
+        if (state === 'syncing') pill.classList.add('is-syncing');
+        else if (state === 'synced') pill.classList.add('is-synced');
+        else if (state === 'error') pill.classList.add('is-error');
+        pill.textContent = text;
+    });
+}
+
+function hydrateSyncPillFromStorage() {
+    const lastTs = parseInt(localStorage.getItem(LAST_SYNC_STORAGE_KEY) || '0', 10);
+    if (lastTs > 0) {
+        updateSyncPills('synced', `● Synced ${formatShortTime(lastTs)}`);
+    } else {
+        updateSyncPills('idle', '● Sync');
+    }
+}
+
+async function autoSyncGoogle({ reason = 'auto', force = false } = {}) {
+    if (!CONFIG.KEY) return;
+    if (isAutoSyncing) return;
+
+    const now = Date.now();
+    const lastTs = parseInt(localStorage.getItem(LAST_SYNC_STORAGE_KEY) || '0', 10);
+    if (!force && lastTs > 0 && (now - lastTs) < AUTO_SYNC_COOLDOWN_MS) {
+        hydrateSyncPillFromStorage();
+        return;
+    }
+
+    isAutoSyncing = true;
+    updateSyncPills('syncing', '↻ Syncing…');
+
+    try {
+        const res = await fetch(CONFIG.SYNC_ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-brain-key': CONFIG.KEY },
+            body: JSON.stringify({ action: 'pull', localToday: getLocalDateStr() })
+        });
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+        }
+        const doneTs = Date.now();
+        localStorage.setItem(LAST_SYNC_STORAGE_KEY, String(doneTs));
+        updateSyncPills('synced', `● Synced ${formatShortTime(doneTs)}`);
+
+        // Refresh visible panels silently
+        const tasksPanel = document.getElementById('tasks-panel');
+        if (tasksPanel && !tasksPanel.classList.contains('hidden')) {
+            loadTasksDashboard();
+        }
+        if (typeof refreshHudTasks === 'function') {
+            refreshHudTasks().catch(() => {});
+        }
+    } catch (err) {
+        console.warn(`[AutoSync:${reason}]`, err);
+        updateSyncPills('error', '● Sync retry');
+    } finally {
+        isAutoSyncing = false;
+    }
+}
+
+function scheduleDebouncedGoogleSync(reason = 'mutation') {
+    clearTimeout(autoSyncDebounceTimer);
+    autoSyncDebounceTimer = setTimeout(() => {
+        autoSyncGoogle({ reason, force: true });
+    }, AUTO_SYNC_DEBOUNCE_MS);
+}
+
+// --- 1-2-3 FOCUS HUD ---
+const DEFAULT_HUD_ROUTINES = [
+    { id: 'mr-desk', text: 'Clear 10 things off desk' },
+    { id: 'mr-col', text: 'Sort 1 War Chart column' },
+    { id: 'mr-tape', text: 'Pop 1 DV tape' },
+    { id: 'mr-pushups', text: '10 pushups' },
+    { id: 'mr-inbox', text: 'Quick Inbox triage (3 emails)' }
+];
+
+const hudState = {
+    configThoughtId: null,
+    primary: null,       // { text, taskId?, tag? }
+    secondary: null,     // { text, taskId?, tag? }
+    routines: [...DEFAULT_HUD_ROUTINES],
+    doneRoutineDate: getLocalDateStr(),
+    doneRoutineIds: [],
+    fillInIndex: 0,
+    tasksCache: [],
+    pickerSlot: null,    // 'primary' | 'secondary'
+    timerInterval: null
+};
+
+function normalizeHudToday() {
+    const today = getLocalDateStr();
+    if (hudState.doneRoutineDate !== today) {
+        hudState.doneRoutineDate = today;
+        hudState.doneRoutineIds = [];
+    }
+}
+
+function saveHudLocal() {
+    try {
+        localStorage.setItem(HUD_LOCAL_STORAGE_KEY, JSON.stringify({
+            configThoughtId: hudState.configThoughtId,
+            primary: hudState.primary,
+            secondary: hudState.secondary,
+            routines: hudState.routines,
+            doneRoutineDate: hudState.doneRoutineDate,
+            doneRoutineIds: hudState.doneRoutineIds
+        }));
+    } catch {}
+}
+
+function loadHudLocal() {
+    try {
+        const raw = localStorage.getItem(HUD_LOCAL_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed.configThoughtId) hudState.configThoughtId = parsed.configThoughtId;
+        hudState.primary = parsed.primary || null;
+        hudState.secondary = parsed.secondary || null;
+        if (Array.isArray(parsed.routines) && parsed.routines.length > 0) {
+            hudState.routines = parsed.routines;
+        }
+        if (parsed.doneRoutineDate) hudState.doneRoutineDate = parsed.doneRoutineDate;
+        if (Array.isArray(parsed.doneRoutineIds)) hudState.doneRoutineIds = parsed.doneRoutineIds;
+        normalizeHudToday();
+    } catch {}
+}
+
+async function saveHudRemote() {
+    saveHudLocal();
+    if (!CONFIG.KEY) return;
+    const meta = {
+        type: 'hud_config',
+        primary: hudState.primary,
+        secondary: hudState.secondary,
+        routines: hudState.routines,
+        doneRoutineDate: hudState.doneRoutineDate,
+        doneRoutineIds: hudState.doneRoutineIds,
+        updated_at: new Date().toISOString()
+    };
+    try {
+        if (hudState.configThoughtId) {
+            await fetch(CONFIG.MANAGE_ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-brain-key': CONFIG.KEY },
+                body: JSON.stringify({
+                    action: 'update',
+                    id: hudState.configThoughtId,
+                    metadata: meta
+                })
+            });
+        } else {
+            const res = await fetch(CONFIG.MANAGE_ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-brain-key': CONFIG.KEY },
+                body: JSON.stringify({
+                    action: 'create',
+                    content: 'Maximus 1-2-3 HUD Configuration',
+                    metadata: meta
+                })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (data.id) {
+                hudState.configThoughtId = data.id;
+                saveHudLocal();
+            }
+        }
+    } catch (err) {
+        console.warn('[HUD] remote save skipped:', err);
+    }
+}
+
+async function loadHudRemote() {
+    if (!CONFIG.KEY) return;
+    try {
+        const res = await fetch(CONFIG.MANAGE_ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-brain-key': CONFIG.KEY },
+            body: JSON.stringify({ action: 'list', limit: 1, types: ['hud_config'] })
+        });
+        const data = await res.json();
+        const cfg = data?.thoughts?.[0];
+        if (cfg && cfg.metadata) {
+            hudState.configThoughtId = cfg.id;
+            hudState.primary = cfg.metadata.primary || null;
+            hudState.secondary = cfg.metadata.secondary || null;
+            if (Array.isArray(cfg.metadata.routines) && cfg.metadata.routines.length > 0) {
+                hudState.routines = cfg.metadata.routines;
+            }
+            if (cfg.metadata.doneRoutineDate) hudState.doneRoutineDate = cfg.metadata.doneRoutineDate;
+            if (Array.isArray(cfg.metadata.doneRoutineIds)) hudState.doneRoutineIds = cfg.metadata.doneRoutineIds;
+            normalizeHudToday();
+            saveHudLocal();
+            renderHud();
+        }
+    } catch (err) {
+        console.warn('[HUD] remote load skipped:', err);
+    }
+}
+
+async function refreshHudTasks() {
+    if (!CONFIG.KEY) return;
+    try {
+        const res = await fetch(CONFIG.MANAGE_ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-brain-key': CONFIG.KEY },
+            body: JSON.stringify({ action: 'list', limit: 500, types: ['task'] })
+        });
+        const data = await res.json();
+        if (Array.isArray(data?.thoughts)) {
+            hudState.tasksCache = data.thoughts.filter(t => {
+                const st = t.metadata?.status;
+                return st !== 'completed' && st !== 'done';
+            });
+            renderHud();
+        }
+    } catch (err) {
+        console.warn('[HUD] task fetch skipped:', err);
+    }
+}
+
+function getFillInPool() {
+    normalizeHudToday();
+    const doneSet = new Set(hudState.doneRoutineIds);
+    const pool = [];
+
+    // 1. Unchecked daily micro-routines first (tiny, zero-friction)
+    hudState.routines.forEach(r => {
+        if (!doneSet.has(r.id)) {
+            pool.push({ kind: 'routine', id: r.id, text: r.text, label: 'Micro-Routine' });
+        }
+    });
+
+    // 2. ONLY explicitly tagged cross-column Fill-In tasks (never dumps entire columns!)
+    hudState.tasksCache.forEach(t => {
+        const m = t.metadata || {};
+        if (m.warchart_fill_in === true || m.project === 'fill_in') {
+            pool.push({
+                kind: 'task',
+                id: t.id,
+                text: m.summary || t.content || 'Untitled Task',
+                label: m.project && m.project !== 'fill_in' ? `Fill-In · ${m.project}` : 'Fill-In Task',
+                task: t
+            });
+        }
+    });
+
+    return pool;
+}
+
+function flashHudCard(selector) {
+    const el = document.querySelector(selector);
+    if (!el) return;
+    el.classList.remove('hud-flash');
+    void el.offsetWidth;
+    el.classList.add('hud-flash');
+}
+
+function renderHud() {
+    normalizeHudToday();
+
+    // Peek strip under Voice Orb
+    const peekText = document.getElementById('hud-peek-text');
+    if (peekText) {
+        peekText.textContent = hudState.primary?.text || 'Tap to set your #1 mission';
+    }
+
+    // #1 Primary
+    const pText = document.getElementById('hud-primary-text');
+    const pTag = document.getElementById('hud-primary-tag');
+    if (pText) {
+        if (hudState.primary?.text) {
+            pText.textContent = hudState.primary.text;
+            pText.classList.remove('is-empty');
+        } else {
+            pText.textContent = 'Tap Swap to pick your ONE mission right now.';
+            pText.classList.add('is-empty');
+        }
+    }
+    if (pTag) {
+        if (hudState.primary?.taskId) {
+            pTag.textContent = hudState.primary.tag || 'Task';
+            pTag.classList.remove('hidden');
+        } else {
+            pTag.classList.add('hidden');
+        }
+    }
+
+    // #2 Secondary
+    const sText = document.getElementById('hud-secondary-text');
+    const sTag = document.getElementById('hud-secondary-tag');
+    if (sText) {
+        if (hudState.secondary?.text) {
+            sText.textContent = hudState.secondary.text;
+            sText.classList.remove('is-empty');
+        } else {
+            sText.textContent = 'Nothing queued next.';
+            sText.classList.add('is-empty');
+        }
+    }
+    if (sTag) {
+        if (hudState.secondary?.taskId) {
+            sTag.textContent = hudState.secondary.tag || 'Task';
+            sTag.classList.remove('hidden');
+        } else {
+            sTag.classList.add('hidden');
+        }
+    }
+
+    // #3 Quick Fill-In (ONE card at a time!)
+    const pool = getFillInPool();
+    const fText = document.getElementById('hud-fillin-text');
+    const fKind = document.getElementById('hud-fillin-kind');
+    const fMeta = document.getElementById('hud-fillin-meta');
+    if (fText && fKind && fMeta) {
+        if (pool.length === 0) {
+            fText.textContent = 'All micro-routines & Fill-Ins done for today!';
+            fText.classList.add('is-empty');
+            fKind.textContent = 'All clear';
+            fMeta.textContent = 'Nice work — enjoy the breather.';
+        } else {
+            const idx = ((hudState.fillInIndex % pool.length) + pool.length) % pool.length;
+            const current = pool[idx];
+            fText.textContent = current.text;
+            fText.classList.remove('is-empty');
+            fKind.textContent = current.label;
+            fMeta.textContent = pool.length > 1 ? `1 of ${pool.length} queued — tap Next to flip` : '1 item queued';
+        }
+    }
+
+    // Manage Daily Micro-Routines drawer
+    const listEl = document.getElementById('hud-routines-list');
+    const progEl = document.getElementById('hud-routine-progress');
+    const doneSet = new Set(hudState.doneRoutineIds);
+    const doneCount = hudState.routines.filter(r => doneSet.has(r.id)).length;
+    if (progEl) progEl.textContent = `${doneCount}/${hudState.routines.length}`;
+
+    if (listEl) {
+        listEl.innerHTML = '';
+        hudState.routines.forEach(r => {
+            const row = document.createElement('div');
+            row.className = 'hud-routine-item' + (doneSet.has(r.id) ? ' is-done' : '');
+
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = doneSet.has(r.id);
+            cb.addEventListener('change', () => {
+                if (cb.checked) {
+                    if (!hudState.doneRoutineIds.includes(r.id)) hudState.doneRoutineIds.push(r.id);
+                } else {
+                    hudState.doneRoutineIds = hudState.doneRoutineIds.filter(x => x !== r.id);
+                }
+                renderHud();
+                saveHudRemote();
+            });
+
+            const span = document.createElement('span');
+            span.textContent = r.text;
+
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'hud-routine-del';
+            del.title = 'Remove micro-routine';
+            del.textContent = '✕';
+            del.addEventListener('click', () => {
+                hudState.routines = hudState.routines.filter(x => x.id !== r.id);
+                hudState.doneRoutineIds = hudState.doneRoutineIds.filter(x => x !== r.id);
+                renderHud();
+                saveHudRemote();
+            });
+
+            row.append(cb, span, del);
+            listEl.appendChild(row);
+        });
+    }
+}
+
+async function completeLinkedTaskIfNeeded(slotObj) {
+    if (!slotObj?.taskId || !CONFIG.KEY) return;
+    const taskId = slotObj.taskId;
+    const existing = hudState.tasksCache.find(t => t.id === taskId);
+    const googleTaskId = existing?.metadata?.google_task_id || slotObj.googleTaskId || null;
+
+    hudState.tasksCache = hudState.tasksCache.filter(t => t.id !== taskId);
+    try {
+        await fetch(CONFIG.MANAGE_ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-brain-key': CONFIG.KEY },
+            body: JSON.stringify({
+                action: 'update',
+                id: taskId,
+                metadata: { status: 'completed' }
+            })
+        });
+        if (googleTaskId) {
+            fetch(CONFIG.SYNC_ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-brain-key': CONFIG.KEY },
+                body: JSON.stringify({ action: 'complete_task', googleTaskId })
+            }).catch(() => {});
+        }
+        scheduleDebouncedGoogleSync('hud_complete');
+    } catch (err) {
+        console.warn('[HUD] task complete error:', err);
+    }
+}
+
+function updateHudTimerDisplay() {
+    const endTs = parseInt(localStorage.getItem(HUD_TIMER_END_KEY) || '0', 10);
+    const display = document.getElementById('hud-timer-display');
+    const stopBtn = document.getElementById('hud-timer-stop');
+    const peekTimer = document.getElementById('hud-peek-timer');
+
+    if (!endTs) {
+        if (display) display.textContent = 'Timer idle';
+        if (stopBtn) stopBtn.classList.add('hidden');
+        if (peekTimer) peekTimer.classList.add('hidden');
+        return;
+    }
+
+    const remMs = endTs - Date.now();
+    if (remMs <= 0) {
+        localStorage.removeItem(HUD_TIMER_END_KEY);
+        if (display) display.textContent = '⏰ Block complete!';
+        if (stopBtn) stopBtn.classList.add('hidden');
+        if (peekTimer) {
+            peekTimer.textContent = '⏰ Done';
+            peekTimer.classList.remove('hidden');
+        }
+        try {
+            if (navigator.vibrate) navigator.vibrate([150, 80, 150]);
+        } catch {}
+        return;
+    }
+
+    const totalSec = Math.ceil(remMs / 1000);
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    const label = `${mins}:${String(secs).padStart(2, '0')}`;
+    if (display) display.textContent = `⏱ ${label} left`;
+    if (stopBtn) stopBtn.classList.remove('hidden');
+    if (peekTimer) {
+        peekTimer.textContent = `⏱ ${label}`;
+        peekTimer.classList.remove('hidden');
+    }
+}
+
+function startHudTimer(minutes) {
+    const endTs = Date.now() + minutes * 60 * 1000;
+    localStorage.setItem(HUD_TIMER_END_KEY, String(endTs));
+    updateHudTimerDisplay();
+    if (hudState.timerInterval) clearInterval(hudState.timerInterval);
+    hudState.timerInterval = setInterval(updateHudTimerDisplay, 1000);
+}
+
+function stopHudTimer() {
+    localStorage.removeItem(HUD_TIMER_END_KEY);
+    if (hudState.timerInterval) {
+        clearInterval(hudState.timerInterval);
+        hudState.timerInterval = null;
+    }
+    updateHudTimerDisplay();
+}
+
+function renderHudPickerList(query = '') {
+    const listEl = document.getElementById('hud-picker-list');
+    if (!listEl) return;
+    const q = query.trim().toLowerCase();
+    const matches = hudState.tasksCache.filter(t => {
+        const title = (t.metadata?.summary || t.content || '').toLowerCase();
+        const proj = (t.metadata?.project || '').toLowerCase();
+        return !q || title.includes(q) || proj.includes(q);
+    }).slice(0, 60);
+
+    listEl.innerHTML = '';
+    if (!matches.length) {
+        listEl.innerHTML = '<div class="history-empty" style="padding:0.8rem;">No matching open tasks — type a custom mission above!</div>';
+        return;
+    }
+
+    matches.forEach(t => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hud-picker-item';
+        const title = t.metadata?.summary || t.content || 'Untitled Task';
+        const span = document.createElement('span');
+        span.textContent = title;
+        btn.appendChild(span);
+        if (t.metadata?.project) {
+            const sm = document.createElement('small');
+            sm.textContent = t.metadata.project;
+            btn.appendChild(sm);
+        }
+        btn.addEventListener('click', () => {
+            const slotObj = {
+                text: title,
+                taskId: t.id,
+                googleTaskId: t.metadata?.google_task_id || null,
+                tag: t.metadata?.project || 'Task'
+            };
+            if (hudState.pickerSlot === 'primary') hudState.primary = slotObj;
+            else hudState.secondary = slotObj;
+            closeHudPicker();
+            renderHud();
+            saveHudRemote();
+        });
+        listEl.appendChild(btn);
+    });
+}
+
+function openHudPicker(slot) {
+    hudState.pickerSlot = slot;
+    const overlay = document.getElementById('hud-picker-overlay');
+    const titleEl = document.getElementById('hud-picker-title');
+    const customInput = document.getElementById('hud-picker-custom-input');
+    const searchInput = document.getElementById('hud-picker-search');
+    if (titleEl) titleEl.textContent = slot === 'primary' ? 'Set #1 Primary Mission' : 'Set #2 Secondary (Next Up)';
+    if (customInput) customInput.value = (slot === 'primary' ? hudState.primary?.text : hudState.secondary?.text) || '';
+    if (searchInput) searchInput.value = '';
+    renderHudPickerList('');
+    overlay?.classList.remove('hidden');
+    customInput?.focus();
+    if (!hudState.tasksCache.length) refreshHudTasks().then(() => renderHudPickerList(searchInput?.value || ''));
+}
+
+function closeHudPicker() {
+    document.getElementById('hud-picker-overlay')?.classList.add('hidden');
+    hudState.pickerSlot = null;
+}
+
+function openHudPanel() {
+    document.getElementById('hud-panel')?.classList.remove('hidden');
+    renderHud();
+    hydrateSyncPillFromStorage();
+    loadHudRemote();
+    refreshHudTasks();
+    autoSyncGoogle({ reason: 'hud_open' });
+}
+
+function closeHudPanel() {
+    document.getElementById('hud-panel')?.classList.add('hidden');
+}
+
+function initHudAndAutoSync() {
+    loadHudLocal();
+    renderHud();
+    hydrateSyncPillFromStorage();
+    updateHudTimerDisplay();
+
+    if (parseInt(localStorage.getItem(HUD_TIMER_END_KEY) || '0', 10) > Date.now()) {
+        hudState.timerInterval = setInterval(updateHudTimerDisplay, 1000);
+    }
+
+    document.getElementById('hud-btn')?.addEventListener('click', openHudPanel);
+    document.getElementById('close-hud')?.addEventListener('click', closeHudPanel);
+    document.getElementById('hud-peek-strip')?.addEventListener('click', openHudPanel);
+    document.getElementById('hud-peek-strip')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHudPanel(); }
+    });
+
+    document.getElementById('hud-sync-pill')?.addEventListener('click', () => autoSyncGoogle({ reason: 'pill_click', force: true }));
+    document.getElementById('tasks-sync-pill')?.addEventListener('click', () => autoSyncGoogle({ reason: 'tasks_pill_click', force: true }));
+
+    // #1 Primary actions
+    document.getElementById('hud-primary-swap')?.addEventListener('click', () => openHudPicker('primary'));
+    document.getElementById('hud-primary-done')?.addEventListener('click', async () => {
+        const doneItem = hudState.primary;
+        if (!doneItem?.text) { openHudPicker('primary'); return; }
+        await completeLinkedTaskIfNeeded(doneItem);
+        // Auto-promote #2 into #1 for frictionless flow!
+        hudState.primary = hudState.secondary || null;
+        hudState.secondary = null;
+        stopHudTimer();
+        flashHudCard('.hud-card-primary');
+        renderHud();
+        saveHudRemote();
+    });
+
+    // Focus timer buttons
+    document.querySelectorAll('[data-hud-mins]').forEach(btn => {
+        btn.addEventListener('click', () => startHudTimer(parseInt(btn.dataset.hudMins, 10) || 25));
+    });
+    document.getElementById('hud-timer-stop')?.addEventListener('click', stopHudTimer);
+
+    // #2 Secondary actions
+    document.getElementById('hud-secondary-swap')?.addEventListener('click', () => openHudPicker('secondary'));
+    document.getElementById('hud-secondary-promote')?.addEventListener('click', () => {
+        if (!hudState.secondary?.text) { openHudPicker('secondary'); return; }
+        const oldPrimary = hudState.primary;
+        hudState.primary = hudState.secondary;
+        hudState.secondary = oldPrimary;
+        flashHudCard('.hud-card-primary');
+        renderHud();
+        saveHudRemote();
+    });
+    document.getElementById('hud-secondary-done')?.addEventListener('click', async () => {
+        if (!hudState.secondary?.text) { openHudPicker('secondary'); return; }
+        await completeLinkedTaskIfNeeded(hudState.secondary);
+        hudState.secondary = null;
+        flashHudCard('.hud-card-secondary');
+        renderHud();
+        saveHudRemote();
+    });
+
+    // #3 Quick Fill-In actions
+    document.getElementById('hud-fillin-next')?.addEventListener('click', () => {
+        hudState.fillInIndex += 1;
+        flashHudCard('.hud-card-fillin');
+        renderHud();
+    });
+    document.getElementById('hud-fillin-done')?.addEventListener('click', async () => {
+        const pool = getFillInPool();
+        if (!pool.length) return;
+        const idx = ((hudState.fillInIndex % pool.length) + pool.length) % pool.length;
+        const item = pool[idx];
+        if (item.kind === 'routine') {
+            if (!hudState.doneRoutineIds.includes(item.id)) hudState.doneRoutineIds.push(item.id);
+            saveHudRemote();
+        } else if (item.kind === 'task' && item.task) {
+            await completeLinkedTaskIfNeeded({
+                taskId: item.id,
+                googleTaskId: item.task.metadata?.google_task_id || null
+            });
+        }
+        flashHudCard('.hud-card-fillin');
+        renderHud();
+    });
+
+    // Add daily micro-routine
+    document.getElementById('hud-add-routine-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('hud-add-routine-input');
+        const text = input?.value.trim();
+        if (!text) return;
+        hudState.routines.push({ id: `mr-${Date.now()}`, text });
+        input.value = '';
+        renderHud();
+        saveHudRemote();
+    });
+
+    // Picker overlay controls
+    document.getElementById('hud-picker-close')?.addEventListener('click', closeHudPicker);
+    document.getElementById('hud-picker-search')?.addEventListener('input', (e) => {
+        renderHudPickerList(e.target.value);
+    });
+    document.getElementById('hud-picker-custom-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = document.getElementById('hud-picker-custom-input')?.value.trim();
+        if (!text) return;
+        const slotObj = { text, taskId: null, tag: null };
+        if (hudState.pickerSlot === 'primary') hudState.primary = slotObj;
+        else hudState.secondary = slotObj;
+        closeHudPicker();
+        renderHud();
+        saveHudRemote();
+    });
+    document.getElementById('hud-picker-clear')?.addEventListener('click', () => {
+        if (hudState.pickerSlot === 'primary') hudState.primary = null;
+        else hudState.secondary = null;
+        closeHudPicker();
+        renderHud();
+        saveHudRemote();
+    });
+
+    // Background Auto Google Tasks Sync triggers
+    if (CONFIG.KEY) {
+        loadHudRemote();
+        refreshHudTasks();
+        setTimeout(() => autoSyncGoogle({ reason: 'boot' }), 2500);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && CONFIG.KEY) {
+            autoSyncGoogle({ reason: 'foreground' });
+        }
+    });
+
+    setInterval(() => {
+        if (document.visibilityState === 'visible' && CONFIG.KEY) {
+            autoSyncGoogle({ reason: 'interval' });
+        }
+    }, AUTO_SYNC_INTERVAL_MS);
+}
+
+initHudAndAutoSync();
