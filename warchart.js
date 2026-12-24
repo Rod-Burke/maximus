@@ -507,6 +507,7 @@ const state = {
         fillInSeeded: false,
         quickDeleteMode: true,
         m2mViewMode: 'warchart',   // 'warchart' | 'kanban'
+        m2mCycleLimit: 'all',      // '3' | '5' | 'all' (or positive integer string)
         m2mSeries: M2M_SUBSERIES.map(s => ({ ...s })),
         m2mSeriesOrder: M2M_SUBSERIES.map(s => s.key),
         m2mAutoRotate: true,
@@ -567,6 +568,7 @@ const dom = {
     lifeFilters: document.getElementById('wc-life-filters'),
     m2mControls: document.getElementById('wc-m2m-controls'),
     m2mWcStageFilter: document.getElementById('wc-m2m-wc-stage-filter'),
+    m2mCycleFilter: document.getElementById('wc-m2m-cycle-filter'),
     addSubseriesBtn: document.getElementById('wc-add-subseries-btn'),
     searchInput: document.getElementById('wc-search-input'),
     triageBtn: document.getElementById('wc-triage-btn'),
@@ -1173,6 +1175,7 @@ async function loadAllData() {
                     ? Boolean(wcConfigThought.metadata.quickDeleteMode)
                     : true,
                 m2mViewMode: wcConfigThought.metadata.m2mViewMode === 'kanban' ? 'kanban' : 'warchart',
+                m2mCycleLimit: normalizeCycleLimit(wcConfigThought.metadata.m2mCycleLimit),
                 m2mSeries: normalizeM2mSeries(wcConfigThought.metadata.m2mSeries, wcConfigThought.metadata.m2mSeriesOrder),
                 m2mSeriesOrder: normalizeM2mSeries(wcConfigThought.metadata.m2mSeries, wcConfigThought.metadata.m2mSeriesOrder).map(s => s.key),
                 m2mAutoRotate: wcConfigThought.metadata.m2mAutoRotate !== undefined
@@ -1237,6 +1240,7 @@ async function loadAllData() {
                 fillInSeeded: true,
                 quickDeleteMode: true,
                 m2mViewMode: 'warchart',
+                m2mCycleLimit: 'all',
                 m2mSeries: M2M_SUBSERIES.map(s => ({ ...s })),
                 m2mSeriesOrder: M2M_SUBSERIES.map(s => s.key),
                 m2mAutoRotate: true,
@@ -1257,8 +1261,11 @@ async function loadAllData() {
         dom.m2mBadge.textContent = String(state.m2mEpisodes.length);
 
         populateM2mDropdowns();
+        applyInitialUrlConfigOverrides();
         applyBoardModeUI();
         renderAll();
+        syncUrlFromState();
+        applyPostLoadUrlActions();
         setSaveStatus('saved', `Synced (${state.thoughts.length + state.m2mEpisodes.length})`);
         if (state.boardConfig.calendarMode === 'hourly' && !state.boardConfig.calendarCollapsed) {
             loadGoogleCalendarWeek(false);
@@ -1286,6 +1293,7 @@ async function saveBoardConfig() {
         fillInSeeded: state.boardConfig.fillInSeeded,
         quickDeleteMode: state.boardConfig.quickDeleteMode,
         m2mViewMode: state.boardConfig.m2mViewMode,
+        m2mCycleLimit: normalizeCycleLimit(state.boardConfig.m2mCycleLimit),
         m2mSeries: state.boardConfig.m2mSeries,
         m2mSeriesOrder: (state.boardConfig.m2mSeries || M2M_SUBSERIES).map(s => s.key),
         m2mAutoRotate: state.boardConfig.m2mAutoRotate,
@@ -1455,11 +1463,13 @@ function applyBoardModeUI() {
     dom.lifeFilters.hidden = isM2m;
     dom.m2mControls.hidden = !isM2m;
     dom.m2mWcStageFilter.hidden = !isM2mWarChart;
+    if (dom.m2mCycleFilter) dom.m2mCycleFilter.hidden = !isM2mWarChart;
     dom.addSubseriesBtn.hidden = !isM2m;
     dom.m2mSubseriesBar.hidden = !isM2m || isM2mWarChart;
     dom.triageBtn.hidden = isM2m;
     dom.triageBtn.classList.toggle('active', !isM2m && state.triageMode);
     dom.toggleCalBtn.hidden = isM2m;
+    dom.quickDeleteBtn.hidden = isM2m;
     dom.manageColsBtn.hidden = isM2m;
     dom.addColBtn.hidden = isM2m;
     dom.addEpisodeBtn.hidden = !isM2m;
@@ -1468,6 +1478,15 @@ function applyBoardModeUI() {
         const active = btn.dataset.m2mView === state.boardConfig.m2mViewMode;
         btn.classList.toggle('active', active);
         btn.setAttribute('aria-selected', String(active));
+    });
+
+    document.querySelectorAll('[data-m2m-stage-filter]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.m2mStageFilter === state.m2mWcStageFilter);
+    });
+
+    const cycleVal = normalizeCycleLimit(state.boardConfig.m2mCycleLimit);
+    document.querySelectorAll('[data-m2m-cycles]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.m2mCycles === cycleVal);
     });
 
     dom.searchInput.placeholder = isM2m ? 'Search episodes & research…' : 'Search tasks…';
@@ -1496,9 +1515,9 @@ function applyBoardModeUI() {
     }
     dom.app.classList.toggle('is-compact', state.boardConfig.compactMode);
     dom.compactBtn.classList.toggle('active', state.boardConfig.compactMode);
-    dom.app.classList.toggle('is-quick-delete', state.boardConfig.quickDeleteMode);
-    dom.quickDeleteBtn.classList.toggle('is-danger-active', state.boardConfig.quickDeleteMode);
-    dom.quickDeleteBtn.classList.toggle('active', state.boardConfig.quickDeleteMode);
+    dom.app.classList.toggle('is-quick-delete', !isM2m && state.boardConfig.quickDeleteMode);
+    dom.quickDeleteBtn.classList.toggle('is-danger-active', !isM2m && state.boardConfig.quickDeleteMode);
+    dom.quickDeleteBtn.classList.toggle('active', !isM2m && state.boardConfig.quickDeleteMode);
 }
 
 // --- RENDERING DISPATCH ---
@@ -3192,20 +3211,24 @@ function createM2mSeriesColumn(series, episodes, rotNumber, isOther) {
         emptyEl.textContent = 'Drop episodes here or click +';
         bodyEl.appendChild(emptyEl);
     } else {
+        const cycleLimitNum = Number(state.boardConfig.m2mCycleLimit);
+        const effectiveCap = Number.isFinite(cycleLimitNum) && cycleLimitNum > 0
+            ? cycleLimitNum
+            : M2M_COLUMN_RENDER_CAP;
         const expandKey = `ss:${series.key}`;
         const isExpanded = state.m2mExpandedCols.has(expandKey) || Boolean(state.searchQuery);
-        const visibleEps = isExpanded ? episodes : episodes.slice(0, M2M_COLUMN_RENDER_CAP);
+        const visibleEps = isExpanded ? episodes : episodes.slice(0, effectiveCap);
 
         visibleEps.forEach((ep, idx) => {
             bodyEl.appendChild(createM2mSeriesCardElement(ep, series, idx));
         });
 
-        if (!isExpanded && episodes.length > M2M_COLUMN_RENDER_CAP) {
+        if (!isExpanded && episodes.length > effectiveCap) {
             const moreBtn = document.createElement('button');
             moreBtn.type = 'button';
             moreBtn.className = 'wc-btn wc-btn-ghost wc-btn-xs';
             moreBtn.style.marginTop = '0.25rem';
-            moreBtn.textContent = `Show all ${episodes.length} episodes (+${episodes.length - M2M_COLUMN_RENDER_CAP})`;
+            moreBtn.textContent = `Show all ${episodes.length} episodes (+${episodes.length - effectiveCap})`;
             moreBtn.addEventListener('click', () => {
                 state.m2mExpandedCols.add(expandKey);
                 renderM2mSeriesWarChart();
@@ -3317,10 +3340,7 @@ function createM2mSeriesCardElement(ep, series, idx) {
         ? `<button type="button" class="wc-card-top-btn wc-card-to-inbox-btn" title="Send out of M2M Studio to Life Board Inbox" aria-label="Send to Life Inbox">📥</button>`
         : '';
     const topBtnHtml = `<button type="button" class="wc-card-top-btn${idx === 0 ? ' is-at-top' : ''}" title="To Top (Move to Row #1 / Cycle 1)" aria-label="Move to top">⬆</button>`;
-    const delBtnHtml = state.boardConfig.quickDeleteMode
-        ? `<button type="button" class="wc-card-del-btn" title="Delete episode permanently" aria-label="Delete episode">🗑</button>`
-        : '';
-    const actionsClusterHtml = `<div class="wc-card-actions">${inboxBtnHtml}${topBtnHtml}${delBtnHtml}</div>`;
+    const actionsClusterHtml = `<div class="wc-card-actions">${inboxBtnHtml}${topBtnHtml}</div>`;
 
     card.innerHTML = `
         ${actionsClusterHtml}
@@ -3566,10 +3586,7 @@ function createM2mCardElement(ep, stage, idx, isFrontLine, rotCycle = null, rotP
 
     const frontLineHtml = isFrontLine ? `<div class="wc-front-line-tag">★ Next Up</div>` : '';
     const topBtnHtml = `<button type="button" class="wc-card-top-btn${idx === 0 ? ' is-at-top' : ''}" title="To Top of Stage" aria-label="Move to top">⬆</button>`;
-    const delBtnHtml = state.boardConfig.quickDeleteMode
-        ? `<button type="button" class="wc-card-del-btn" title="Delete episode permanently" aria-label="Delete episode">🗑</button>`
-        : '';
-    const actionsClusterHtml = `<div class="wc-card-actions">${topBtnHtml}${delBtnHtml}</div>`;
+    const actionsClusterHtml = `<div class="wc-card-actions">${topBtnHtml}</div>`;
 
     card.innerHTML = `
         ${actionsClusterHtml}
@@ -4976,6 +4993,116 @@ dom.colDeleteBtn.addEventListener('click', async () => {
     await saveBoardConfig();
 });
 
+// --- URL DEEP-LINKING & STATE SYNC ---
+function normalizeCycleLimit(val) {
+    if (val === undefined || val === null || val === '' || val === 'all') return 'all';
+    const n = parseInt(String(val), 10);
+    return Number.isFinite(n) && n > 0 ? String(n) : 'all';
+}
+
+const initialUrlParams = (() => {
+    try {
+        const p = new URLSearchParams(window.location.search);
+        const board = (p.get('board') || '').toLowerCase();
+        const view = (p.get('view') || '').toLowerCase();
+        const stage = (p.get('stage') || '').toLowerCase();
+        const cycles = p.get('cycles');
+        const series = p.get('series') || '';
+        const episode = p.get('episode') || '';
+        const q = p.get('q') || '';
+        return {
+            board: board === 'm2m' || board === 'life' ? board : null,
+            view: view === 'warchart' || view === 'kanban' ? view : null,
+            stage: ['unpublished', 'queued', 'idea', 'all'].includes(stage) ? stage : null,
+            cycles: cycles !== null && cycles !== '' ? normalizeCycleLimit(cycles) : null,
+            series: series.trim() || null,
+            episode: episode.trim() || null,
+            q: q.trim() || null,
+            appliedConfigOverrides: false,
+            appliedPostLoad: false
+        };
+    } catch {
+        return { board: null, view: null, stage: null, cycles: null, series: null, episode: null, q: null, appliedConfigOverrides: true, appliedPostLoad: true };
+    }
+})();
+
+function applyInitialUrlParamsEarly() {
+    if (initialUrlParams.board) {
+        state.activeBoard = initialUrlParams.board;
+    } else if (initialUrlParams.view || initialUrlParams.stage || initialUrlParams.cycles || initialUrlParams.series || initialUrlParams.episode) {
+        state.activeBoard = 'm2m';
+    }
+    if (initialUrlParams.stage) {
+        state.m2mWcStageFilter = initialUrlParams.stage;
+    }
+    if (initialUrlParams.series) {
+        state.m2mSubseriesFilter = initialUrlParams.series;
+    }
+    if (initialUrlParams.q) {
+        state.searchQuery = initialUrlParams.q;
+        if (dom.searchInput) dom.searchInput.value = initialUrlParams.q;
+    }
+    applyBoardModeUI();
+}
+
+function applyInitialUrlConfigOverrides() {
+    if (initialUrlParams.appliedConfigOverrides) return;
+    initialUrlParams.appliedConfigOverrides = true;
+    if (initialUrlParams.view) {
+        state.boardConfig.m2mViewMode = initialUrlParams.view;
+    }
+    if (initialUrlParams.cycles) {
+        state.boardConfig.m2mCycleLimit = initialUrlParams.cycles;
+    }
+}
+
+function applyPostLoadUrlActions() {
+    if (initialUrlParams.appliedPostLoad) return;
+    initialUrlParams.appliedPostLoad = true;
+    if (initialUrlParams.series && state.activeBoard === 'm2m' && state.boardConfig.m2mViewMode === 'warchart') {
+        const target = Array.from(dom.boardTrack.querySelectorAll('.wc-column[data-series-key]'))
+            .find(el => (el.dataset.seriesKey || '').toLowerCase() === initialUrlParams.series.toLowerCase());
+        if (target) {
+            target.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
+        }
+    }
+    if (initialUrlParams.episode) {
+        const ep = state.m2mEpisodes.find(e => e.id === initialUrlParams.episode);
+        if (ep) {
+            openM2mWorkspaceDialog(ep.id);
+        }
+    }
+}
+
+function syncUrlFromState() {
+    try {
+        const url = new URL(window.location.href);
+        const params = new URLSearchParams();
+        if (state.activeBoard === 'm2m') {
+            params.set('board', 'm2m');
+            params.set('view', state.boardConfig.m2mViewMode || 'warchart');
+            if (state.boardConfig.m2mViewMode === 'warchart') {
+                if (state.m2mWcStageFilter && state.m2mWcStageFilter !== 'unpublished') {
+                    params.set('stage', state.m2mWcStageFilter);
+                }
+                const cyc = normalizeCycleLimit(state.boardConfig.m2mCycleLimit);
+                if (cyc !== 'all') {
+                    params.set('cycles', cyc);
+                }
+            } else if (state.m2mSubseriesFilter && state.m2mSubseriesFilter !== 'all') {
+                params.set('series', state.m2mSubseriesFilter);
+            }
+        }
+        const qs = params.toString();
+        const nextHref = qs ? `${url.pathname}?${qs}` : url.pathname;
+        if (nextHref !== `${window.location.pathname}${window.location.search}`) {
+            window.history.replaceState(null, '', nextHref);
+        }
+    } catch {
+        // Ignore history errors in restricted contexts
+    }
+}
+
 // --- TOOLBAR EVENTS ---
 document.querySelectorAll('[data-board]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -4983,6 +5110,7 @@ document.querySelectorAll('[data-board]').forEach(btn => {
         dom.boardViewport.scrollLeft = 0;
         applyBoardModeUI();
         renderAll();
+        syncUrlFromState();
     });
 });
 
@@ -4992,6 +5120,7 @@ document.querySelectorAll('[data-m2m-view]').forEach(btn => {
         dom.boardViewport.scrollLeft = 0;
         applyBoardModeUI();
         renderAll();
+        syncUrlFromState();
         saveBoardConfig();
     });
 });
@@ -5001,6 +5130,18 @@ document.querySelectorAll('[data-m2m-stage-filter]').forEach(btn => {
         state.m2mWcStageFilter = btn.dataset.m2mStageFilter;
         document.querySelectorAll('[data-m2m-stage-filter]').forEach(b => b.classList.toggle('active', b === btn));
         renderAll();
+        syncUrlFromState();
+    });
+});
+
+document.querySelectorAll('[data-m2m-cycles]').forEach(btn => {
+    btn.addEventListener('click', () => {
+        state.boardConfig.m2mCycleLimit = normalizeCycleLimit(btn.dataset.m2mCycles);
+        state.m2mExpandedCols.clear();
+        applyBoardModeUI();
+        renderAll();
+        syncUrlFromState();
+        saveBoardConfig();
     });
 });
 
@@ -5314,6 +5455,7 @@ initM2mMediaGallery();
 initHorariumUI();
 populateM2mDropdowns();
 setupDialogLightDismissFallback();
+applyInitialUrlParamsEarly();
 if (initAuth()) {
     loadAllData();
 }

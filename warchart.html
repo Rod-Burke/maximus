@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="warchart.css?v=153">
+    <link rel="stylesheet" href="warchart.css?v=154">
 </head>
 <body>
     <!-- Login Dialog (shown only when unauthenticated) -->
@@ -48,7 +48,7 @@
                 <div class="wc-brand">
                     <span class="wc-logo-sym" aria-hidden="true">✞</span>
                     <h1>War Chart</h1>
-                    <span id="wc-version-badge" class="wc-version-badge" title="Maximus War Chart version">v153</span>
+                    <span id="wc-version-badge" class="wc-version-badge" title="Maximus War Chart version">v154</span>
                 </div>
 
                 <!-- Board Switcher: Life War Chart <-> M2M Studio -->
@@ -105,6 +105,12 @@
                         <button type="button" class="wc-seg-btn" data-m2m-stage-filter="queued">Queued</button>
                         <button type="button" class="wc-seg-btn" data-m2m-stage-filter="idea">Ideas</button>
                         <button type="button" class="wc-seg-btn" data-m2m-stage-filter="all">All</button>
+                    </div>
+
+                    <div id="wc-m2m-cycle-filter" class="wc-segmented" role="group" aria-label="Limit visible cycles per column">
+                        <button type="button" class="wc-seg-btn" data-m2m-cycles="3" title="Show only the top 3 cycles per SubSeries">Top 3</button>
+                        <button type="button" class="wc-seg-btn" data-m2m-cycles="5" title="Show only the top 5 cycles per SubSeries">Top 5</button>
+                        <button type="button" class="wc-seg-btn active" data-m2m-cycles="all" title="Show all cycles per SubSeries">All</button>
                     </div>
 
                     <button type="button" id="wc-add-subseries-btn" class="wc-btn wc-btn-ghost" title="Add a new Mary to the Moon SubSeries">
@@ -804,7 +810,7 @@
         </div>
     </dialog>
 
-    <script src="media-capture.js?v=153"></script>
-    <script src="warchart.js?v=153"></script>
+    <script src="media-capture.js?v=154"></script>
+    <script src="warchart.js?v=154"></script>
 </body>
 </html>

@@ -6,6 +6,28 @@
 
 This file contains the persistent record of all completed tasks, architectural updates, and styling changes made to the Maximus PWA.
 
+## [v154] - 2026-12-24
+
+### Fix: Responsive Two-Row Opening Screen Header Buttons on Mobile (`65f4efaf`)
+- **Changes**:
+  - **Balanced 2-Row Mobile Header (`style.css`)**: Added `@media (max-width: 620px)` and `@media (max-width: 380px)` rules so `.header-actions` stays a single horizontal row on desktop (`> 620px`) and wraps cleanly into two balanced rows (`4` on top, `3` centered underneath) in one compact top-right cluster on mobile phones with zero overflow or clipping.
+
+---
+
+## [v153] - 2026-12-23
+
+### Feature: 1-2-3 Focus HUD, Cross-Column Fill-In Tag, Auto Google Tasks Sync & Gemini Live Compression
+- **Changes**:
+  - **1-2-3 Focus HUD (`index.html`, `style.css`, `app.js`)**: Added a prominent **`🎯`** header button opening `#hud-panel` (plus a compact `#hud-peek-strip` right under the voice orb) designed for instant phone & desktop execution:
+    - **#1 Primary Mission** with `✓ Done` (auto-promotes #2 → #1), persistent `25m / 45m / 90m` focus timer, and `Swap / Edit` picker (real OpenBrain tasks or custom mission).
+    - **#2 Secondary (Next Up)** with `↑ Make #1`, `✓ Done`, and `Swap`.
+    - **#3 Quick Fill-In (2–5 min)** showing **one card at a time** (with `✓ Done` and `↻ Next`), combining daily auto-resetting micro-routines (seeded with *"Clear 10 things off desk"*, *"Sort 1 War Chart column"*, *"Pop 1 DV tape"*, *"10 pushups"*, *"Quick Inbox triage (3 emails)"*) and only explicitly tagged Fill-In tasks. Synced across phone & desktop via Supabase `hud_config`.
+  - **Cross-Column `Fill-In` Tag (`warchart.html`, `warchart.js`)**: Added a **`⚡ Quick Fill-In (2–5 min)`** checkbox inside War Chart's task detail modal (`#wc-detail-dialog`) setting `metadata.warchart_fill_in` so tiny tasks from any column can surface in HUD #3 without leaving their realm.
+  - **Auto Google Tasks Two-Way Sync (`app.js`)**: Added silent background `autoSyncGoogle` reusing `sync-google` `pull`/`syncOrder` on boot, foreground return (`visibilitychange`), 10-min visible interval, and 3s post-mutation debounce — guarded by an in-flight lock + 5-min cooldown with quiet status pills (`#hud-sync-pill`, `#tasks-sync-pill`).
+  - **Gemini Live `slidingWindow` Compression (`app.js`)**: Added `contextWindowCompression: { slidingWindow: {} }` to `setupPayload.setup` so long voice sessions don't drop at the context limit.
+
+---
+
 ## [v152] - 2026-12-20
 
 ### Fix: Persist Approved Mary to the Moon Swaps Across Re-Runs
