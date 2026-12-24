@@ -4507,6 +4507,7 @@ function renderCodingTaskCard(t) {
                 </div>
             </div>
             <button type="button" class="ct-improve-pill hidden" title="Background Improve status"></button>
+            <button type="button" class="ct-execute-btn ${['ready_for_antigravity', 'rework_in_antigravity'].includes(status) ? '' : 'hidden'} ${ct.execute_now ? 'is-queued' : ''}" title="${ct.execute_now ? 'Queued for Antigravity — click to cancel' : 'Queue this task for Antigravity to execute automatically'}">${ct.execute_now ? '⏳ Queued' : '🚀 Execute'}</button>
             <button class="ct-action-prompt-btn ${STATUS_GROUPS.antigravGo.includes(status) ? '' : 'hidden'}" title="Copy action prompt for Antigravity">📋 Action</button>
             <button class="ct-ref-btn ${STATUS_GROUPS.antigravGo.includes(status) ? '' : 'margin-left-auto'}" title="Copy task reference">🔗 Ref</button>
         </div>
@@ -5032,6 +5033,22 @@ function renderCodingTaskCard(t) {
         await updateCodingTaskMeta(t.id, meta);
     });
 
+    const executeBtn = el.querySelector('.ct-execute-btn');
+    if (executeBtn) {
+        executeBtn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const nextQueued = !Boolean(ct.execute_now);
+            ct.execute_now = nextQueued;
+            ct.execute_requested_at = nextQueued ? new Date().toISOString() : null;
+            executeBtn.classList.toggle('is-queued', nextQueued);
+            executeBtn.textContent = nextQueued ? '⏳ Queued' : '🚀 Execute';
+            executeBtn.title = nextQueued
+                ? 'Queued for Antigravity — click to cancel'
+                : 'Queue this task for Antigravity to execute automatically';
+            await updateCodingTaskMeta(t.id, meta);
+        });
+    }
+
     const promptBtn = el.querySelector('.ct-action-prompt-btn');
     if (promptBtn) {
         promptBtn.addEventListener('click', (e) => {
@@ -5072,6 +5089,15 @@ function renderCodingTaskCard(t) {
     }
 
     function updatePromptBtnVisibility(currentStatus) {
+        if (executeBtn) {
+            const canExecute = ['ready_for_antigravity', 'rework_in_antigravity'].includes(currentStatus);
+            executeBtn.classList.toggle('hidden', !canExecute);
+            if (!canExecute && ct.execute_now) {
+                ct.execute_now = false;
+                executeBtn.classList.remove('is-queued');
+                executeBtn.textContent = '🚀 Execute';
+            }
+        }
         if (!promptBtn) return;
         const isActionVisible = STATUS_GROUPS.antigravGo.includes(currentStatus);
         if (isActionVisible) {
@@ -6063,7 +6089,7 @@ document.getElementById('install-close-btn')?.addEventListener('click', () => {
 
 // --- DYNAMIC VERSION ---
 const appScript = document.querySelector('script[src*="app.js"]');
-let versionStr = 'v154';
+let versionStr = 'v155';
 if (appScript) {
     const srcAttr = appScript.getAttribute('src') || appScript.src || '';
     const parts = srcAttr.split('?');

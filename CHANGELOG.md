@@ -6,6 +6,14 @@
 
 This file contains the persistent record of all completed tasks, architectural updates, and styling changes made to the Maximus PWA.
 
+## [v155] - 2026-12-24
+
+### Feature: 1-Click `🚀 Execute` Button for Autonomous Antigravity Queue
+- **Changes**:
+  - **1-Click `🚀 Execute` Button (`app.js`, `style.css`)**: Added a **`🚀 Execute`** toggle pill on all `ready_for_antigravity` and `rework_in_antigravity` Coding Task cards. Tapping it (from phone or desktop) sets `metadata.coding_task.execute_now = true` and flips to **`⏳ Queued`** so the Antigravity Scheduled Queue Watcher automatically picks it up and spawns a fresh agent conversation. Tapping again cancels the queue.
+
+---
+
 ## [v154] - 2026-12-24
 
 ### Fix: Responsive Two-Row Opening Screen Header Buttons on Mobile (`65f4efaf`)
