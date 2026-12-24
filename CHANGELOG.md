@@ -6,6 +6,15 @@
 
 This file contains the persistent record of all completed tasks, architectural updates, and styling changes made to the Maximus PWA.
 
+## [v156] - 2026-12-24
+
+### Polish: Show `🚀 Execute` Button on All `Antigrav Go` Cards (Including `Needs Logging`)
+- **Changes**:
+  - **All `Antigrav Go` Statuses (`app.js`)**: Expanded the **`🚀 Execute`** button to appear on every card in `STATUS_GROUPS.antigravGo` (`ready_for_antigravity`, `rework_in_antigravity`, and `needs_logging`).
+  - **Queue Watcher Fix (`watch_coding_queue.py`)**: Filtered OpenBrain query by `types: ["coding_task"]` (`limit: 1000`) so older queued tasks are always found and picked up cleanly.
+
+---
+
 ## [v155] - 2026-12-24
 
 ### Feature: 1-Click `🚀 Execute` Button for Autonomous Antigravity Queue

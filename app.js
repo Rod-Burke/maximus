@@ -4507,7 +4507,7 @@ function renderCodingTaskCard(t) {
                 </div>
             </div>
             <button type="button" class="ct-improve-pill hidden" title="Background Improve status"></button>
-            <button type="button" class="ct-execute-btn ${['ready_for_antigravity', 'rework_in_antigravity'].includes(status) ? '' : 'hidden'} ${ct.execute_now ? 'is-queued' : ''}" title="${ct.execute_now ? 'Queued for Antigravity — click to cancel' : 'Queue this task for Antigravity to execute automatically'}">${ct.execute_now ? '⏳ Queued' : '🚀 Execute'}</button>
+            <button type="button" class="ct-execute-btn ${STATUS_GROUPS.antigravGo.includes(status) ? '' : 'hidden'} ${ct.execute_now ? 'is-queued' : ''}" title="${ct.execute_now ? 'Queued for Antigravity — click to cancel' : 'Queue this task for Antigravity to execute automatically'}">${ct.execute_now ? '⏳ Queued' : '🚀 Execute'}</button>
             <button class="ct-action-prompt-btn ${STATUS_GROUPS.antigravGo.includes(status) ? '' : 'hidden'}" title="Copy action prompt for Antigravity">📋 Action</button>
             <button class="ct-ref-btn ${STATUS_GROUPS.antigravGo.includes(status) ? '' : 'margin-left-auto'}" title="Copy task reference">🔗 Ref</button>
         </div>
@@ -5090,7 +5090,7 @@ function renderCodingTaskCard(t) {
 
     function updatePromptBtnVisibility(currentStatus) {
         if (executeBtn) {
-            const canExecute = ['ready_for_antigravity', 'rework_in_antigravity'].includes(currentStatus);
+            const canExecute = STATUS_GROUPS.antigravGo.includes(currentStatus);
             executeBtn.classList.toggle('hidden', !canExecute);
             if (!canExecute && ct.execute_now) {
                 ct.execute_now = false;
@@ -6089,7 +6089,7 @@ document.getElementById('install-close-btn')?.addEventListener('click', () => {
 
 // --- DYNAMIC VERSION ---
 const appScript = document.querySelector('script[src*="app.js"]');
-let versionStr = 'v155';
+let versionStr = 'v156';
 if (appScript) {
     const srcAttr = appScript.getAttribute('src') || appScript.src || '';
     const parts = srcAttr.split('?');
