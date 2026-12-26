@@ -154,8 +154,16 @@ const dom = {
     bulkDeleteBtn: document.getElementById('bulk-delete-btn'),
     // Custom Recurrence
     customPanel: document.getElementById('custom-recurrence-panel'),
+    customWeeklyDays: document.getElementById('custom-weekly-days'),
     customInterval: document.getElementById('custom-interval'),
     customIntervalUnit: document.getElementById('custom-interval-unit'),
+    customMonthlyOptions: document.getElementById('custom-monthly-options'),
+    customMonthlyModeDay: document.getElementById('custom-monthly-mode-day'),
+    customMonthlyModeRelative: document.getElementById('custom-monthly-mode-relative'),
+    customMonthlyRelativeRow: document.getElementById('custom-monthly-relative-row'),
+    customMonthlyNth: document.getElementById('custom-monthly-nth'),
+    customMonthlyWeekday: document.getElementById('custom-monthly-weekday'),
+    customRecurrencePreview: document.getElementById('custom-recurrence-preview'),
     customEndDate: document.getElementById('custom-end-date'),
     customEnglish: document.getElementById('custom-english'),
     // Event fields
@@ -378,10 +386,19 @@ function toggleMicMute() {
 }
 
 // --- API ---
-let followUpContext = null; // Stores { userInput, maximusResponse } for conversational replies
+let conversationThread = []; // Multi-turn history: [{ role: 'user'|'assistant', text }]
+let isContinuingConversation = false;
+
+function escapeChatHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
 
 async function askMaximus(text, options = {}) {
-    dom.status.innerText = 'Consulting Maximus...';
+    dom.status.innerText = isContinuingConversation ? 'Continuing with Maximus...' : 'Consulting Maximus...';
     try {
         const payload = {
             text,
@@ -393,10 +410,12 @@ async function askMaximus(text, options = {}) {
             payload.forceCapture = true;
         }
         
-        // If in follow-up mode, include conversation context
-        if (followUpContext) {
-            payload.followUp = followUpContext;
-            exitFollowUpMode();
+        // If in active multi-turn conversation mode, send full rolling thread
+        if (isContinuingConversation && conversationThread.length > 0 && !options.forceCapture) {
+            payload.conversationHistory = conversationThread.slice(-12);
+        } else {
+            // Fresh single-shot interaction
+            conversationThread = [];
         }
         
         const res = await fetch(CONFIG.ENDPOINT, {
@@ -426,16 +445,25 @@ async function askMaximus(text, options = {}) {
             lastThoughtContent = text;
             lastThoughtMeta = data.thoughtMeta || null;
             if (lastThoughtId) dom.actionButtons.classList.remove('hidden');
+        } else {
+            dom.actionButtons.classList.add('hidden');
+        }
+
+        // Record exchange in conversation thread (cap at 12 messages = 6 turns)
+        conversationThread.push({ role: 'user', text });
+        conversationThread.push({ role: 'assistant', text: answer });
+        if (conversationThread.length > 12) {
+            conversationThread = conversationThread.slice(-12);
+        }
+
+        // Stay in conversation mode if already active, or auto-enter if Maximus asked a question
+        if (isContinuingConversation || answer.includes('?')) {
+            enterFollowUpMode();
         }
 
         displayResponse(answer, data.debug || {});
         speakResponse(answer);
         dom.reclassifyPicker.classList.add('hidden');
-        
-        // If Maximus asked a question, enter follow-up mode
-        if (answer.includes('?')) {
-            enterFollowUpMode(text, answer);
-        }
     } catch (e) {
         console.error(e);
         displayResponse("Error connecting to Maximus.", {});
@@ -483,17 +511,19 @@ function displayDuplicateAlert(candidate, originalText) {
     });
 }
 
-function enterFollowUpMode(userInput, maximusResponse) {
-    followUpContext = { userInput, maximusResponse };
-    dom.input.placeholder = '💬 Reply to Maximus...';
+function enterFollowUpMode() {
+    isContinuingConversation = true;
+    dom.input.placeholder = '💬 Continue conversation...';
     dom.input.classList.add('reply-mode');
-    dom.status.innerText = '💬 Maximus is waiting for your reply';
+    dom.status.innerText = '💬 Continuing conversation — speak or type';
 }
 
 function exitFollowUpMode() {
-    followUpContext = null;
+    isContinuingConversation = false;
+    conversationThread = [];
     dom.input.placeholder = 'Type a thought or question...';
     dom.input.classList.remove('reply-mode');
+    dom.status.innerText = 'Tap to speak to Maximus';
 }
 
 // Track last raw input for reclassification
@@ -550,14 +580,64 @@ document.querySelectorAll('.mode-btn').forEach(btn => {
 });
 
 function displayResponse(text, debug) {
-    dom.status.innerText = 'Tap to speak to Maximus';
-    let html = `<div>${text}</div>`;
-    if (debug.received) {
-        html += `<div class="debug-line">Sent: "${debug.received}" → ${debug.mode}</div>`;
+    dom.status.innerText = isContinuingConversation
+        ? '💬 Continuing conversation — speak or type'
+        : 'Tap to speak to Maximus';
+
+    let html = '';
+
+    // Show prior turns in a compact scrollable mini-history when in a multi-turn thread
+    if (conversationThread.length > 2) {
+        const priorTurns = conversationThread.slice(0, -2);
+        html += '<div class="chat-thread-history">';
+        priorTurns.forEach(turn => {
+            const cls = turn.role === 'user' ? 'chat-turn-user' : 'chat-turn-assistant';
+            const prefix = turn.role === 'user' ? 'You: ' : 'Maximus: ';
+            html += `<div class="chat-turn ${cls}"><span class="chat-turn-role">${prefix}</span>${escapeChatHtml(turn.text)}</div>`;
+        });
+        html += '</div>';
     }
+
+    html += `<div class="chat-latest-response">${escapeChatHtml(text)}</div>`;
+
+    if (debug.received) {
+        const modelTag = debug.model ? ` · ${escapeChatHtml(debug.model)}` : '';
+        html += `<div class="debug-line">Sent: "${escapeChatHtml(debug.received)}" → ${escapeChatHtml(debug.mode || '')}${modelTag}</div>`;
+    }
+
+    // "+ Continue" / "× End" conversation control bar
+    if (conversationThread.length > 0) {
+        html += '<div class="chat-continue-bar">';
+        if (isContinuingConversation) {
+            html += '<span class="conv-active-pill">💬 Continuing conversation</span>';
+            html += '<button type="button" id="end-conv-btn" class="end-conv-btn" title="End conversation and start fresh">× End</button>';
+        } else {
+            html += '<button type="button" id="continue-conv-btn" class="continue-conv-btn" title="Continue this conversation with context">+ Continue</button>';
+        }
+        html += '</div>';
+    }
+
     dom.chat.innerHTML = html;
     dom.chat.style.display = 'block';
     dom.orbContainer.style.transform = 'translateY(-15px)';
+
+    // Wire up Continue / End buttons
+    const continueBtn = document.getElementById('continue-conv-btn');
+    if (continueBtn) {
+        continueBtn.addEventListener('click', () => {
+            enterFollowUpMode();
+            displayResponse(text, debug);
+            dom.input.focus();
+        });
+    }
+    const endBtn = document.getElementById('end-conv-btn');
+    if (endBtn) {
+        endBtn.addEventListener('click', () => {
+            exitFollowUpMode();
+            const bar = dom.chat.querySelector('.chat-continue-bar');
+            if (bar) bar.remove();
+        });
+    }
 }
 
 // --- TTS ---
@@ -1920,6 +2000,82 @@ function renderTaskSection(title, items, options = {}) {
 }
 
 // --- RECURRENCE HELPERS ---
+const REC_WEEKDAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const REC_WEEKDAY_NAMES = {
+    sun: 'Sunday',
+    mon: 'Monday',
+    tue: 'Tuesday',
+    wed: 'Wednesday',
+    thu: 'Thursday',
+    fri: 'Friday',
+    sat: 'Saturday'
+};
+const REC_WEEKDAY_TO_NUM = {
+    sunday: 0, sun: 0,
+    monday: 1, mon: 1,
+    tuesday: 2, tue: 2,
+    wednesday: 3, wed: 3,
+    thursday: 4, thu: 4,
+    friday: 5, fri: 5,
+    saturday: 6, sat: 6
+};
+const REC_NTH_TOKEN_TO_NUM = {
+    '1': 1, first: 1, '1st': 1,
+    '2': 2, second: 2, '2nd': 2,
+    '3': 3, third: 3, '3rd': 3,
+    '4': 4, fourth: 4, '4th': 4,
+    '5': 5, fifth: 5, '5th': 5,
+    '-1': -1, last: -1
+};
+const REC_NTH_LABELS = {
+    1: '1st',
+    2: '2nd',
+    3: '3rd',
+    4: '4th',
+    5: '5th',
+    '-1': 'last'
+};
+
+function parseRelativeMonthlyRecurrence(recurrence) {
+    const rec = (recurrence || '').toLowerCase().trim();
+    if (!rec.startsWith('custom:')) return null;
+    const parts = rec.split(':');
+    if (parts.length < 5 || parts[2] !== 'months') return null;
+    const interval = parseInt(parts[1], 10);
+    if (!Number.isInteger(interval) || interval < 1) return null;
+    const nth = REC_NTH_TOKEN_TO_NUM[parts[3]];
+    if (nth === undefined) return null;
+    const weekday = REC_WEEKDAY_TO_NUM[parts[4]];
+    if (weekday === undefined) return null;
+    return {
+        interval,
+        nth,
+        weekday,
+        weekdayKey: REC_WEEKDAY_KEYS[weekday]
+    };
+}
+
+function getNextRelativeMonthlyDate(rule, baseDateStr, todayStr) {
+    const [baseYearStr, baseMonthStr] = baseDateStr.split('-');
+    const baseYear = parseInt(baseYearStr, 10);
+    const baseMonth = parseInt(baseMonthStr, 10) - 1;
+    if (!Number.isInteger(baseYear) || !Number.isInteger(baseMonth) || baseMonth < 0 || baseMonth > 11) {
+        return null;
+    }
+    for (let step = 0; step < 240; step++) {
+        const totalMonths = baseYear * 12 + baseMonth + step * rule.interval;
+        const candidateYear = Math.floor(totalMonths / 12);
+        const candidateMonth = totalMonths % 12;
+        const candidateDate = getNthWeekdayOfMonth(candidateYear, candidateMonth, rule.nth, rule.weekday);
+        if (!candidateDate) continue;
+        const candidateStr = getLocalDateStr(candidateDate);
+        if (candidateStr > baseDateStr && candidateStr > todayStr) {
+            return candidateStr;
+        }
+    }
+    return null;
+}
+
 function getEasterDate(year) {
     const f = Math.floor;
     const a = year % 19;
@@ -1935,18 +2091,18 @@ function getEasterDate(year) {
     const m = f((a + 11 * h + 22 * l) / 451);
     const month = f((h + l - 7 * m + 114) / 31);
     const day = ((h + l - 7 * m + 114) % 31) + 1;
-    return new Date(year, month - 1, day);
+    return new Date(year, month - 1, day, 12, 0, 0);
 }
 
 function getNthWeekdayOfMonth(year, month, nth, targetWeekday) {
     if (nth === -1) {
-        const lastDay = new Date(year, month + 1, 0);
+        const lastDay = new Date(year, month + 1, 0, 12, 0, 0);
         while (lastDay.getDay() !== targetWeekday) {
             lastDay.setDate(lastDay.getDate() - 1);
         }
         return lastDay;
-    } else {
-        const firstDay = new Date(year, month, 1);
+    } else if (nth >= 1 && nth <= 5) {
+        const firstDay = new Date(year, month, 1, 12, 0, 0);
         let count = 0;
         const current = new Date(firstDay);
         while (current.getMonth() === month) {
@@ -2050,6 +2206,15 @@ function formatRecurrence(rec) {
     if (rec.startsWith('english:')) {
         return rec.replace('english:', '');
     }
+    const relMonthly = parseRelativeMonthlyRecurrence(rec);
+    if (relMonthly) {
+        const nthLabel = REC_NTH_LABELS[relMonthly.nth] || `${relMonthly.nth}th`;
+        const dayName = REC_WEEKDAY_NAMES[relMonthly.weekdayKey] || relMonthly.weekdayKey;
+        if (relMonthly.interval === 1) {
+            return `Monthly on the ${nthLabel} ${dayName}`;
+        }
+        return `Every ${relMonthly.interval} months on the ${nthLabel} ${dayName}`;
+    }
     if (rec.startsWith('custom:')) {
         const parts = rec.replace('custom:', '').split(':');
         const interval = parseInt(parts[0]) || 1;
@@ -2119,6 +2284,13 @@ function getNextRecurrenceDate(recurrence, currentDueDate) {
         next.setDate(next.getDate() + 14);
         while (next <= today) next.setDate(next.getDate() + 14);
     } else if (rec.startsWith('custom:')) {
+        const relMonthly = parseRelativeMonthlyRecurrence(rec);
+        if (relMonthly) {
+            const todayStr = getLocalDateStr(today);
+            const baseDateStr = currentDueDate || todayStr;
+            const nextRel = getNextRelativeMonthlyDate(relMonthly, baseDateStr, todayStr);
+            if (nextRel) return nextRel;
+        }
         // custom:2:weeks:mon,wed or custom:3:days or custom:1:months
         const parts = rec.replace('custom:', '').split(':');
         const interval = parseInt(parts[0]) || 1;
@@ -2177,131 +2349,6 @@ function getNextRecurrenceDate(recurrence, currentDueDate) {
     }
     
     return getLocalDateStr(next); // YYYY-MM-DD in local timezone
-}
-
-function getEasterDate(year) {
-  const f = Math.floor;
-  const a = year % 19;
-  const b = f(year / 100);
-  const c = year % 100;
-  const d = f(b / 4);
-  const e = b % 4;
-  const g = f((8 * b + 13) / 25);
-  const h = (19 * a + b - d - g + 15) % 30;
-  const i = f(c / 4);
-  const k = c % 4;
-  const l = (32 + 2 * e + 2 * i - h - k) % 7;
-  const m = f((a + 11 * h + 22 * l) / 451);
-  const month = f((h + l - 7 * m + 114) / 31);
-  const day = ((h + l - 7 * m + 114) % 31) + 1;
-  return new Date(year, month - 1, day);
-}
-
-function getNthWeekdayOfMonth(year, month, nth, targetWeekday) {
-  if (nth === -1) {
-    const lastDay = new Date(year, month + 1, 0);
-    while (lastDay.getDay() !== targetWeekday) {
-      lastDay.setDate(lastDay.getDate() - 1);
-    }
-    return lastDay;
-  } else {
-    const firstDay = new Date(year, month, 1);
-    let count = 0;
-    const current = new Date(firstDay);
-    while (current.getMonth() === month) {
-      if (current.getDay() === targetWeekday) {
-        count++;
-        if (count === nth) {
-          return current;
-        }
-      }
-      current.setDate(current.getDate() + 1);
-    }
-  }
-  return null;
-}
-
-function getNextEnglishRecurrenceDate(text, base, today) {
-  const textClean = text.toLowerCase().trim();
-  
-  const weekdayMap = {
-    sunday: 0, sun: 0,
-    monday: 1, mon: 1,
-    tuesday: 2, tue: 2,
-    wednesday: 3, wed: 3,
-    thursday: 4, thu: 4,
-    friday: 5, fri: 5,
-    saturday: 6, sat: 6
-  };
-  
-  const nthMap = {
-    first: 1,
-    second: 2,
-    third: 3,
-    fourth: 4,
-    fifth: 5,
-    last: -1
-  };
-
-  const nthWeekdayRegex = /the\s+(first|second|third|fourth|fifth|last)\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\s+of\s+the\s+month/;
-  const nthWeekdayMatch = textClean.match(nthWeekdayRegex);
-  if (nthWeekdayMatch) {
-    const nthStr = nthWeekdayMatch[1];
-    const weekdayStr = nthWeekdayMatch[2];
-    const nth = nthMap[nthStr];
-    const targetWeekday = weekdayMap[weekdayStr];
-    
-    const year = base.getFullYear();
-    const month = base.getMonth();
-    
-    for (let mOffset = 0; mOffset < 24; mOffset++) {
-      const candidateYear = year + Math.floor((month + mOffset) / 12);
-      const candidateMonth = (month + mOffset) % 12;
-      const candidateDate = getNthWeekdayOfMonth(candidateYear, candidateMonth, nth, targetWeekday);
-      if (candidateDate && candidateDate > base && candidateDate > today) {
-        return candidateDate;
-      }
-    }
-  }
-  
-  if (textClean === 'every easter' || textClean === 'easter') {
-    const year = base.getFullYear();
-    for (let yOffset = 0; yOffset < 5; yOffset++) {
-      const candidateYear = year + yOffset;
-      const easter = getEasterDate(candidateYear);
-      if (easter > base && easter > today) {
-        return easter;
-      }
-    }
-  }
-  
-  const easterOffsetRegex = /(.+)\s+days?\s+(before|after)\s+easter/;
-  const easterOffsetMatch = textClean.match(easterOffsetRegex);
-  if (easterOffsetMatch) {
-    const amountStr = easterOffsetMatch[1].trim();
-    const dir = easterOffsetMatch[2];
-    const numMap = {
-      one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10
-    };
-    let amount = parseInt(amountStr);
-    if (isNaN(amount)) {
-      amount = numMap[amountStr] || 0;
-    }
-    const offset = dir === 'before' ? -amount : amount;
-    
-    const year = base.getFullYear();
-    for (let yOffset = 0; yOffset < 5; yOffset++) {
-      const candidateYear = year + yOffset;
-      const easter = getEasterDate(candidateYear);
-      const candidateDate = new Date(easter);
-      candidateDate.setDate(candidateDate.getDate() + offset);
-      if (candidateDate > base && candidateDate > today) {
-        return candidateDate;
-      }
-    }
-  }
-  
-  return null;
 }
 
 function getDragAfterElement(container, y) {
@@ -2403,7 +2450,11 @@ function openTaskModal(id, content, meta) {
     
     // Parse recurrence into the UI
     const rec = meta.recurrence || '';
-    if (rec.startsWith('custom:') || rec.startsWith('english:')) {
+    if (parseRelativeMonthlyRecurrence(rec)) {
+        dom.modalRecurrence.value = 'monthly_relative';
+        dom.customPanel.classList.remove('hidden');
+        parseCustomRecurrenceToUI(rec);
+    } else if (rec.startsWith('custom:') || rec.startsWith('english:')) {
         dom.modalRecurrence.value = 'custom';
         dom.customPanel.classList.remove('hidden');
         parseCustomRecurrenceToUI(rec);
@@ -2417,6 +2468,8 @@ function openTaskModal(id, content, meta) {
     if (!rec.startsWith('custom:') && !rec.startsWith('english:')) {
         resetDayButtons();
         if (dom.customEnglish) dom.customEnglish.value = '';
+        if (dom.customMonthlyModeDay) dom.customMonthlyModeDay.checked = true;
+        updateCustomRecurrenceUI();
     }
     
     // Set modal title based on type
@@ -2491,26 +2544,102 @@ function toggleCodingTaskFields(show) {
     }
 }
 
+function updateCustomRecurrenceUI() {
+    const unit = dom.customIntervalUnit ? dom.customIntervalUnit.value : 'weeks';
+    const isMonthly = unit === 'months';
+    const isRelative = Boolean(isMonthly && dom.customMonthlyModeRelative && dom.customMonthlyModeRelative.checked);
+    if (dom.customWeeklyDays) {
+        dom.customWeeklyDays.classList.toggle('hidden', isMonthly);
+    }
+    if (dom.customMonthlyOptions) {
+        dom.customMonthlyOptions.classList.toggle('hidden', !isMonthly);
+    }
+    if (dom.customMonthlyRelativeRow) {
+        dom.customMonthlyRelativeRow.classList.toggle('hidden', !isRelative);
+    }
+    updateCustomRecurrencePreview();
+}
+
+function updateCustomRecurrencePreview() {
+    if (!dom.customRecurrencePreview) return;
+    if (dom.modalRecurrence.value !== 'custom' && dom.modalRecurrence.value !== 'monthly_relative') {
+        dom.customRecurrencePreview.classList.add('hidden');
+        return;
+    }
+    const val = getCustomRecurrenceValue();
+    if (!val) {
+        dom.customRecurrencePreview.classList.add('hidden');
+        return;
+    }
+    const relMonthly = parseRelativeMonthlyRecurrence(val);
+    if (relMonthly) {
+        const nextStr = getNextRecurrenceDate(val, dom.modalDueDate.value || null);
+        const nextLabel = nextStr
+            ? new Date(nextStr + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+            : '';
+        dom.customRecurrencePreview.textContent = nextLabel
+            ? `${formatRecurrence(val)} • Next: ${nextLabel}`
+            : formatRecurrence(val);
+        dom.customRecurrencePreview.classList.remove('hidden');
+    } else if (val.startsWith('english:')) {
+        dom.customRecurrencePreview.textContent = `Custom English: "${val.substring(8)}"`;
+        dom.customRecurrencePreview.classList.remove('hidden');
+    } else {
+        dom.customRecurrencePreview.textContent = formatRecurrence(val);
+        dom.customRecurrencePreview.classList.remove('hidden');
+    }
+}
+
+function deriveRelativeFromDateStr(dateStr) {
+    if (!dateStr) return null;
+    const d = new Date(dateStr + 'T12:00:00');
+    if (Number.isNaN(d.getTime())) return null;
+    const weekday = d.getDay();
+    const weekdayKey = REC_WEEKDAY_KEYS[weekday];
+    const domDay = d.getDate();
+    const nth = Math.ceil(domDay / 7);
+    const nextWeekSameDay = new Date(d);
+    nextWeekSameDay.setDate(domDay + 7);
+    const isLast = nextWeekSameDay.getMonth() !== d.getMonth();
+    return {
+        nth: nth >= 5 ? -1 : (isLast && nth === 4 ? 4 : nth),
+        weekdayKey
+    };
+}
+
 function parseCustomRecurrenceToUI(rec) {
     if (rec.startsWith('english:')) {
         if (dom.customEnglish) dom.customEnglish.value = rec.replace('english:', '');
         dom.customInterval.value = '1';
         dom.customIntervalUnit.value = 'weeks';
+        if (dom.customMonthlyModeDay) dom.customMonthlyModeDay.checked = true;
         resetDayButtons();
     } else {
         if (dom.customEnglish) dom.customEnglish.value = '';
-        // Format: "custom:1:weeks:mon,wed,fri" or "custom:2:days"
-        const parts = rec.replace('custom:', '').split(':');
-        dom.customInterval.value = parts[0] || '1';
-        dom.customIntervalUnit.value = parts[1] || 'weeks';
-        resetDayButtons();
-        if (parts[2]) {
-            parts[2].split(',').forEach(d => {
-                const btn = document.querySelector(`.day-btn[data-day="${d}"]`);
-                if (btn) btn.classList.add('active');
-            });
+        const relMonthly = parseRelativeMonthlyRecurrence(rec);
+        if (relMonthly) {
+            dom.customInterval.value = String(relMonthly.interval);
+            dom.customIntervalUnit.value = 'months';
+            if (dom.customMonthlyModeRelative) dom.customMonthlyModeRelative.checked = true;
+            if (dom.customMonthlyNth) dom.customMonthlyNth.value = String(relMonthly.nth === 5 ? -1 : relMonthly.nth);
+            if (dom.customMonthlyWeekday) dom.customMonthlyWeekday.value = relMonthly.weekdayKey;
+            resetDayButtons();
+        } else {
+            // Format: "custom:1:weeks:mon,wed,fri" or "custom:2:days" or "custom:2:months"
+            const parts = rec.replace('custom:', '').split(':');
+            dom.customInterval.value = parts[0] || '1';
+            dom.customIntervalUnit.value = parts[1] || 'weeks';
+            if (dom.customMonthlyModeDay) dom.customMonthlyModeDay.checked = true;
+            resetDayButtons();
+            if (parts[2] && parts[1] !== 'months') {
+                parts[2].split(',').forEach(d => {
+                    const btn = document.querySelector(`.day-btn[data-day="${d}"]`);
+                    if (btn) btn.classList.add('active');
+                });
+            }
         }
     }
+    updateCustomRecurrenceUI();
 }
 
 function resetDayButtons() {
@@ -2521,9 +2650,14 @@ function getCustomRecurrenceValue() {
     if (dom.customEnglish && dom.customEnglish.value.trim()) {
         return 'english:' + dom.customEnglish.value.trim();
     }
-    const interval = dom.customInterval.value || '1';
+    const interval = Math.max(1, parseInt(dom.customInterval.value, 10) || 1);
     const unit = dom.customIntervalUnit.value || 'weeks';
-    const days = [...document.querySelectorAll('.day-btn.active')].map(b => b.dataset.day);
+    if (unit === 'months' && dom.customMonthlyModeRelative && dom.customMonthlyModeRelative.checked) {
+        const nth = dom.customMonthlyNth ? dom.customMonthlyNth.value : '1';
+        const weekday = dom.customMonthlyWeekday ? dom.customMonthlyWeekday.value : 'fri';
+        return `custom:${interval}:months:${nth}:${weekday}`;
+    }
+    const days = unit === 'months' ? [] : [...document.querySelectorAll('.day-btn.active')].map(b => b.dataset.day);
     let val = `custom:${interval}:${unit}`;
     if (days.length) val += ':' + days.join(',');
     return val;
@@ -2696,8 +2830,25 @@ dom.modalNotes.addEventListener('input', () => {
 
 // Show/hide custom recurrence panel
 dom.modalRecurrence.addEventListener('change', () => {
-    if (dom.modalRecurrence.value === 'custom') {
+    const val = dom.modalRecurrence.value;
+    if (val === 'monthly_relative') {
         dom.customPanel.classList.remove('hidden');
+        if (dom.customEnglish) dom.customEnglish.value = '';
+        dom.customIntervalUnit.value = 'months';
+        if (!dom.customInterval.value || parseInt(dom.customInterval.value, 10) < 1) {
+            dom.customInterval.value = '1';
+        }
+        if (dom.customMonthlyModeRelative) dom.customMonthlyModeRelative.checked = true;
+        const derived = deriveRelativeFromDateStr(dom.modalDueDate.value);
+        if (derived) {
+            if (dom.customMonthlyNth) dom.customMonthlyNth.value = String(derived.nth);
+            if (dom.customMonthlyWeekday) dom.customMonthlyWeekday.value = derived.weekdayKey;
+        }
+        resetDayButtons();
+        updateCustomRecurrenceUI();
+    } else if (val === 'custom') {
+        dom.customPanel.classList.remove('hidden');
+        updateCustomRecurrenceUI();
     } else {
         dom.customPanel.classList.add('hidden');
     }
@@ -2708,17 +2859,51 @@ document.querySelectorAll('.day-btn').forEach(btn => {
     btn.addEventListener('click', () => {
         btn.classList.toggle('active');
         if (dom.customEnglish) dom.customEnglish.value = '';
+        updateCustomRecurrencePreview();
     });
 });
 
 if (dom.customInterval) {
     dom.customInterval.addEventListener('input', () => {
         if (dom.customEnglish) dom.customEnglish.value = '';
+        updateCustomRecurrencePreview();
     });
 }
 if (dom.customIntervalUnit) {
     dom.customIntervalUnit.addEventListener('change', () => {
         if (dom.customEnglish) dom.customEnglish.value = '';
+        if (dom.customIntervalUnit.value === 'months' && dom.modalRecurrence.value === 'custom' && dom.customMonthlyModeRelative?.checked) {
+            dom.modalRecurrence.value = 'monthly_relative';
+        } else if (dom.customIntervalUnit.value !== 'months' && dom.modalRecurrence.value === 'monthly_relative') {
+            dom.modalRecurrence.value = 'custom';
+        }
+        updateCustomRecurrenceUI();
+    });
+}
+[dom.customMonthlyModeDay, dom.customMonthlyModeRelative].forEach(radio => {
+    if (!radio) return;
+    radio.addEventListener('change', () => {
+        if (dom.customEnglish) dom.customEnglish.value = '';
+        if (dom.customMonthlyModeRelative?.checked && dom.customIntervalUnit.value === 'months') {
+            dom.modalRecurrence.value = 'monthly_relative';
+        } else if (dom.modalRecurrence.value === 'monthly_relative') {
+            dom.modalRecurrence.value = 'custom';
+        }
+        updateCustomRecurrenceUI();
+    });
+});
+[dom.customMonthlyNth, dom.customMonthlyWeekday].forEach(sel => {
+    if (!sel) return;
+    sel.addEventListener('change', () => {
+        if (dom.customEnglish) dom.customEnglish.value = '';
+        updateCustomRecurrencePreview();
+    });
+});
+if (dom.modalDueDate) {
+    dom.modalDueDate.addEventListener('change', () => {
+        if (dom.modalRecurrence.value === 'custom' || dom.modalRecurrence.value === 'monthly_relative') {
+            updateCustomRecurrencePreview();
+        }
     });
 }
 if (dom.customEnglish) {
@@ -2727,7 +2912,12 @@ if (dom.customEnglish) {
             resetDayButtons();
             dom.customInterval.value = '1';
             dom.customIntervalUnit.value = 'weeks';
+            if (dom.customMonthlyModeDay) dom.customMonthlyModeDay.checked = true;
+            if (dom.modalRecurrence.value === 'monthly_relative') {
+                dom.modalRecurrence.value = 'custom';
+            }
         }
+        updateCustomRecurrenceUI();
     });
 }
 
@@ -2771,7 +2961,7 @@ dom.modalSave.addEventListener('click', async () => {
     try {
         // Build the recurrence value
         let recurrenceValue = dom.modalRecurrence.value || null;
-        if (recurrenceValue === 'custom') {
+        if (recurrenceValue === 'custom' || recurrenceValue === 'monthly_relative') {
             recurrenceValue = getCustomRecurrenceValue();
         }
 
@@ -6089,7 +6279,7 @@ document.getElementById('install-close-btn')?.addEventListener('click', () => {
 
 // --- DYNAMIC VERSION ---
 const appScript = document.querySelector('script[src*="app.js"]');
-let versionStr = 'v156';
+let versionStr = 'v157';
 if (appScript) {
     const srcAttr = appScript.getAttribute('src') || appScript.src || '';
     const parts = srcAttr.split('?');

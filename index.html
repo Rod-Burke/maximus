@@ -8,7 +8,7 @@
     <meta name="theme-color" content="#1a1a2e">
     <link rel="icon" type="image/svg+xml" href="icon.svg">
     <link rel="apple-touch-icon" href="icon.svg">
-    <link rel="stylesheet" href="style.css?v=156">
+    <link rel="stylesheet" href="style.css?v=157">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
@@ -792,6 +792,7 @@
                                 <option value="weekly">Weekly</option>
                                 <option value="every_other_week">Every Other Week</option>
                                 <option value="monthly">Monthly</option>
+                                <option value="monthly_relative">Monthly (1st/Last Weekday)...</option>
                                 <option value="yearly">Yearly</option>
                                 <option value="custom">Custom...</option>
                             </select>
@@ -800,22 +801,24 @@
 
                     <!-- Custom Recurrence Panel (hidden by default) -->
                     <div id="custom-recurrence-panel" class="custom-recurrence hidden">
-                        <label class="modal-label">Repeat on</label>
-                        <div class="day-toggles">
-                            <button type="button" class="day-btn" data-day="mon">M</button>
-                            <button type="button" class="day-btn" data-day="tue">T</button>
-                            <button type="button" class="day-btn" data-day="wed">W</button>
-                            <button type="button" class="day-btn" data-day="thu">T</button>
-                            <button type="button" class="day-btn" data-day="fri">F</button>
-                            <button type="button" class="day-btn" data-day="sat">S</button>
-                            <button type="button" class="day-btn" data-day="sun">S</button>
+                        <div id="custom-weekly-days">
+                            <label class="modal-label">Repeat on</label>
+                            <div class="day-toggles">
+                                <button type="button" class="day-btn" data-day="mon">M</button>
+                                <button type="button" class="day-btn" data-day="tue">T</button>
+                                <button type="button" class="day-btn" data-day="wed">W</button>
+                                <button type="button" class="day-btn" data-day="thu">T</button>
+                                <button type="button" class="day-btn" data-day="fri">F</button>
+                                <button type="button" class="day-btn" data-day="sat">S</button>
+                                <button type="button" class="day-btn" data-day="sun">S</button>
+                            </div>
                         </div>
                         <div class="modal-row" style="margin-top: 0.5rem;">
                             <div class="modal-field">
-                                <label class="modal-label">Every</label>
+                                <label class="modal-label" for="custom-interval">Every</label>
                                 <div class="interval-row">
-                                    <input type="number" id="custom-interval" class="modal-input" value="1" min="1" max="52" style="width: 60px; text-align: center;">
-                                    <select id="custom-interval-unit" class="modal-select" style="flex:1;">
+                                    <input type="number" id="custom-interval" name="custom-interval" class="modal-input" value="1" min="1" max="52" inputmode="numeric" style="width: 60px; text-align: center;">
+                                    <select id="custom-interval-unit" name="custom-interval-unit" class="modal-select" style="flex:1;">
                                         <option value="weeks">Week(s)</option>
                                         <option value="days">Day(s)</option>
                                         <option value="months">Month(s)</option>
@@ -824,14 +827,52 @@
                                 </div>
                             </div>
                             <div class="modal-field">
-                                <label class="modal-label">Ends</label>
-                                <input type="date" id="custom-end-date" class="modal-input" placeholder="Never">
+                                <label class="modal-label" for="custom-end-date">Ends</label>
+                                <input type="date" id="custom-end-date" name="custom-end-date" class="modal-input" placeholder="Never">
                             </div>
                         </div>
+                        <fieldset id="custom-monthly-options" class="custom-monthly-options hidden">
+                            <legend class="modal-label">Monthly pattern</legend>
+                            <div class="monthly-mode-group">
+                                <label class="monthly-mode-option" for="custom-monthly-mode-day">
+                                    <input type="radio" id="custom-monthly-mode-day" name="custom-monthly-mode" value="day" checked>
+                                    <span>Same day of month</span>
+                                </label>
+                                <label class="monthly-mode-option" for="custom-monthly-mode-relative">
+                                    <input type="radio" id="custom-monthly-mode-relative" name="custom-monthly-mode" value="relative">
+                                    <span>On an ordinal weekday</span>
+                                </label>
+                            </div>
+                            <div id="custom-monthly-relative-row" class="modal-row custom-monthly-relative-row hidden">
+                                <div class="modal-field">
+                                    <label class="modal-label" for="custom-monthly-nth">Occurrence</label>
+                                    <select id="custom-monthly-nth" name="custom-monthly-nth" class="modal-select">
+                                        <option value="1">First</option>
+                                        <option value="2">Second</option>
+                                        <option value="3">Third</option>
+                                        <option value="4">Fourth</option>
+                                        <option value="-1">Last</option>
+                                    </select>
+                                </div>
+                                <div class="modal-field">
+                                    <label class="modal-label" for="custom-monthly-weekday">Day of week</label>
+                                    <select id="custom-monthly-weekday" name="custom-monthly-weekday" class="modal-select">
+                                        <option value="mon">Monday</option>
+                                        <option value="tue">Tuesday</option>
+                                        <option value="wed">Wednesday</option>
+                                        <option value="thu">Thursday</option>
+                                        <option value="fri">Friday</option>
+                                        <option value="sat">Saturday</option>
+                                        <option value="sun">Sunday</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </fieldset>
+                        <div id="custom-recurrence-preview" class="custom-recurrence-preview hidden" aria-live="polite"></div>
                         <div class="modal-row" style="margin-top: 0.5rem;">
                             <div class="modal-field" style="width: 100%;">
-                                <label class="modal-label">Or English recurrence description</label>
-                                <input type="text" id="custom-english" class="modal-input" placeholder="e.g. the first Friday of the month, every Easter" style="width: 100%; box-sizing: border-box;">
+                                <label class="modal-label" for="custom-english">Or English recurrence description</label>
+                                <input type="text" id="custom-english" name="custom-english" class="modal-input" placeholder="e.g. every 2 months on the first Friday, every Easter" style="width: 100%; box-sizing: border-box;">
                             </div>
                         </div>
                     </div>
@@ -901,7 +942,7 @@
 
     <!-- PWA Update Notification Toast -->
     <div id="update-toast" class="update-toast hidden">
-        <span class="update-toast-text">Maximus has been updated (<span id="update-toast-version">v156</span>).</span>
+        <span class="update-toast-text">Maximus has been updated (<span id="update-toast-version">v157</span>).</span>
         <button id="update-toast-btn">Reload</button>
     </div>
 
@@ -963,8 +1004,8 @@
         </div>
     </div>
 
-    <script src="media-capture.js?v=156"></script>
-    <script src="app.js?v=156"></script>
+    <script src="media-capture.js?v=157"></script>
+    <script src="app.js?v=157"></script>
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('sw.js').then(reg => {

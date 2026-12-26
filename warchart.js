@@ -4210,7 +4210,25 @@ function openTaskDetailDialog(taskId) {
     dom.detailDueDate.value = m.due_date || '';
     dom.detailPriority.value = m.priority || 'normal';
     if (dom.detailFillIn) dom.detailFillIn.checked = Boolean(m.warchart_fill_in);
-    dom.detailRecurrence.value = m.recurrence || '';
+    // Preserve custom/relative/english recurrence strings that aren't in the static select list
+    dom.detailRecurrence.querySelectorAll('option[data-custom-rec]').forEach(opt => opt.remove());
+    const recVal = m.recurrence || '';
+    if (recVal && !Array.from(dom.detailRecurrence.options).some(opt => opt.value === recVal)) {
+        const customOpt = document.createElement('option');
+        customOpt.value = recVal;
+        customOpt.dataset.customRec = 'true';
+        const relMatch = recVal.toLowerCase().match(/^custom:(\d+):months:(-?\d+|first|second|third|fourth|fifth|last):(sun|mon|tue|wed|thu|fri|sat)/);
+        if (relMatch) {
+            const nthMap = { '1': '1st', first: '1st', '2': '2nd', second: '2nd', '3': '3rd', third: '3rd', '4': '4th', fourth: '4th', '5': '5th', fifth: '5th', '-1': 'last', last: 'last' };
+            const dayMap = { sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday' };
+            const interval = parseInt(relMatch[1], 10);
+            customOpt.textContent = `${interval === 1 ? 'Monthly' : `Every ${interval} months`} on the ${nthMap[relMatch[2]] || relMatch[2]} ${dayMap[relMatch[3]] || relMatch[3]}`;
+        } else {
+            customOpt.textContent = `Custom (${recVal})`;
+        }
+        dom.detailRecurrence.appendChild(customOpt);
+    }
+    dom.detailRecurrence.value = recVal;
     dom.detailStartTime.value = m.start_time || '';
     dom.detailEndTime.value = m.end_time || '';
     dom.detailLocation.value = m.location || '';

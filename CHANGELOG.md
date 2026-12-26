@@ -6,6 +6,16 @@
 
 This file contains the persistent record of all completed tasks, architectural updates, and styling changes made to the Maximus PWA.
 
+## [v157] - 2026-12-25
+
+### Feature: Hybrid Search (FTS + Keyword + Vector RRF), Smart Intent Router & Multi-Turn `+ Continue` Conversation UX (`dc6bfb4d`)
+- **Changes**:
+  - **Postgres Hybrid Search (`20261226_hybrid_search.sql`)**: Added stored weighted `fts` `tsvector` column (`summary` A, `topics` B, `content` C), GIN + `pg_trgm` indexes, and `hybrid_search_thoughts` RPC fusing full-text, exact substring, and pgvector rankings via Reciprocal Rank Fusion (RRF).
+  - **AI & Edge Functions (`_shared/ai.ts`, `manage-thoughts`, `voice-gateway`, `media-ingest`, `gemini-live`, `open-brain-mcp`)**: Switched all search callers to `taskType: "RETRIEVAL_QUERY"` + `hybrid_search_thoughts`, prioritized high-signal OCR fields in `media-ingest` embeddings, added tiered model routing (`fast` / `smart`), expanded `voice-gateway` query prefixes + LLM intent disambiguation for fragments, and upgraded `handleFollowUp` to multi-turn `conversationHistory` with standalone query rewriting.
+  - **Maximus Front Screen `+ Continue` UI (`app.js`, `style.css`)**: Added a **`+ Continue`** / **`× End`** conversation bar below Maximus's responses in `#chat-output` with a rolling multi-turn `conversationThread` (up to 6 exchanges) and compact scrollable mini-history so follow-ups stay in context without requiring a `?` from Maximus.
+
+---
+
 ## [v156] - 2026-12-24
 
 ### Polish: Show `🚀 Execute` Button on All `Antigrav Go` Cards (Including `Needs Logging`)
