@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'maximus-v157';
+﻿const CACHE_NAME = 'maximus-v158';
 const ASSETS = ['index.html', 'style.css', 'media-capture.js', 'app.js', 'manifest.json', 'icon.svg', 'migration.html', 'migration.js', 'warchart.html', 'warchart.css', 'warchart.js'];
 
 self.addEventListener('install', (e) => {

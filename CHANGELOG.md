@@ -16,6 +16,15 @@ This file contains the persistent record of all completed tasks, architectural u
 
 ---
 
+## [v157] - 2026-12-26
+
+### Fix & Feature: Yellow Voice Orb Fallback (`MediaRecorder` + Gemini Audio Transcription)
+- **Changes**:
+  - **Automatic Built-In Browser Fallback (`app.js`, `voice-gateway/index.ts`)**: When Chrome's Web Speech API (`webkitSpeechRecognition`) is unavailable or fails with `network` / `service-not-allowed` (such as inside Antigravity's built-in browser / Electron webviews), the yellow orb now automatically switches to `MediaRecorder` (`🎙 Recording... tap orb to send`) and transcribes the clip via Gemini Flash (`action: 'transcribe_audio'` in `voice-gateway`, tuned with Catholic/Franciscan/Maximus vocabulary hints) before passing it straight to `askMaximus()`.
+  - **Preserved Mic Error Messages (`app.js`)**: Stopped `recognition.onend` from immediately wiping out real microphone errors so any browser-level mic block shows clearly for 4.5–5 seconds instead of blinking silently.
+
+---
+
 ## [v156] - 2026-12-24
 
 ### Polish: Show `🚀 Execute` Button on All `Antigrav Go` Cards (Including `Needs Logging`)

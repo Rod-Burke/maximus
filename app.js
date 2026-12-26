@@ -248,6 +248,13 @@ let tasksScrollTop = 0;      // Temporarily stores vertical scroll offset of Tas
 let cachedTasksAndEvents = [];
 let currentCalendarYear = new Date().getFullYear();
 let currentCalendarMonth = new Date().getMonth();
+let useMediaRecorderFallback = !SpeechRecognition;
+let lastSpeechError = null;
+let fallbackRecorder = null;
+let fallbackStream = null;
+let fallbackChunks = [];
+let isFallbackRecording = false;
+let fallbackCancelFlag = false;
 
 if (SpeechRecognition) {
     recognition = new SpeechRecognition();
@@ -258,6 +265,7 @@ if (SpeechRecognition) {
     recognition.onstart = () => {
         isListening = true;
         sessionHadResults = false;
+        lastSpeechError = null;
         dom.orb.classList.add('listening');
         if (!isRestarting) {
             clearTimeout(submitTimer);
@@ -319,10 +327,22 @@ if (SpeechRecognition) {
             // Just let the existing submit timer fire naturally
 
         } else if (!fullTranscript.trim()) {
-            // Nothing at all
-            dom.status.innerText = 'Tap to speak to Maximus';
+            // If MediaRecorder fallback just took over, leave orb & status alone
+            if (isFallbackRecording || lastSpeechError === 'fallback_triggered') {
+                return;
+            }
             dom.orb.classList.remove('listening');
             stopCountdown();
+            if (lastSpeechError) {
+                const errToKeep = lastSpeechError;
+                setTimeout(() => {
+                    if (!isListening && !isFallbackRecording && dom.status.innerText.includes(errToKeep)) {
+                        dom.status.innerText = 'Tap to speak to Maximus';
+                    }
+                }, 4500);
+            } else {
+                dom.status.innerText = 'Tap to speak to Maximus';
+            }
         }
     };
 
@@ -347,22 +367,150 @@ if (SpeechRecognition) {
     }
 
     recognition.onerror = (event) => {
-        if (event.error !== 'aborted' && event.error !== 'no-speech') {
-            dom.status.innerText = 'Error: ' + event.error;
-        }
         isListening = false;
+        if (event.error === 'network' || event.error === 'service-not-allowed') {
+            // Electron / embedded Chromium webviews lack Chrome's private Web Speech API key.
+            // Seamlessly switch to MediaRecorder + Gemini transcription fallback!
+            useMediaRecorderFallback = true;
+            lastSpeechError = 'fallback_triggered';
+            console.log(`[Voice] Web Speech '${event.error}' — switching to MediaRecorder + Gemini fallback.`);
+            startFallbackRecording();
+            return;
+        }
+        if (event.error !== 'aborted' && event.error !== 'no-speech') {
+            lastSpeechError = event.error;
+            dom.status.innerText = 'Mic error: ' + event.error;
+        }
         // no-speech during a silent restart - let the timer fire
     };
 }
 
-function startListening() {
-    if (!SpeechRecognition) {
-        alert("Voice not supported. Please use Chrome.");
+function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            const res = String(reader.result || '');
+            const idx = res.indexOf(',');
+            resolve(idx >= 0 ? res.slice(idx + 1) : res);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+    });
+}
+
+async function startFallbackRecording() {
+    if (isFallbackRecording || isSpeaking || micMuted) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        dom.orb.classList.remove('listening');
+        dom.status.innerText = 'Voice unavailable here — type below';
         return;
     }
-    if (isListening) return;
+    try {
+        fallbackCancelFlag = false;
+        fallbackStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+        const chosenMime = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+        fallbackRecorder = chosenMime
+            ? new MediaRecorder(fallbackStream, { mimeType: chosenMime })
+            : new MediaRecorder(fallbackStream);
+        fallbackChunks = [];
+
+        fallbackRecorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) fallbackChunks.push(ev.data);
+        };
+
+        fallbackRecorder.onstop = async () => {
+            const tracks = fallbackStream ? fallbackStream.getTracks() : [];
+            tracks.forEach(tr => tr.stop());
+            fallbackStream = null;
+            const mime = fallbackRecorder?.mimeType || chosenMime || 'audio/webm';
+            fallbackRecorder = null;
+            isFallbackRecording = false;
+            isListening = false;
+            dom.orb.classList.remove('listening');
+
+            if (fallbackCancelFlag || !fallbackChunks.length) {
+                if (!micMuted) dom.status.innerText = 'Tap to speak to Maximus';
+                return;
+            }
+
+            const blob = new Blob(fallbackChunks, { type: mime });
+            fallbackChunks = [];
+            if (blob.size < 400) {
+                dom.status.innerText = 'Tap to speak to Maximus';
+                return;
+            }
+
+            dom.status.innerText = 'Transcribing...';
+            try {
+                const audio_base64 = await blobToBase64(blob);
+                const res = await fetch(CONFIG.ENDPOINT, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'x-brain-key': CONFIG.KEY },
+                    body: JSON.stringify({
+                        action: 'transcribe_audio',
+                        audio_base64,
+                        mime_type: mime
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+                const transcript = (data.transcript || '').trim();
+                if (transcript) {
+                    dom.status.innerText = transcript;
+                    askMaximus(transcript);
+                } else {
+                    dom.status.innerText = 'Didn\'t catch that — tap to try again';
+                    setTimeout(() => {
+                        if (!isListening && !isFallbackRecording) dom.status.innerText = 'Tap to speak to Maximus';
+                    }, 3000);
+                }
+            } catch (err) {
+                console.error('[VoiceFallback] Transcribe error:', err);
+                dom.status.innerText = 'Transcribe error — please type below';
+                setTimeout(() => {
+                    if (!isListening && !isFallbackRecording) dom.status.innerText = 'Tap to speak to Maximus';
+                }, 4000);
+            }
+        };
+
+        isFallbackRecording = true;
+        isListening = true;
+        dom.orb.classList.add('listening');
+        dom.actionButtons.classList.add('hidden');
+        dom.status.innerText = '🎙 Recording... tap orb to send';
+        fallbackRecorder.start();
+    } catch (err) {
+        console.error('[VoiceFallback] Mic error:', err);
+        isFallbackRecording = false;
+        isListening = false;
+        dom.orb.classList.remove('listening');
+        dom.status.innerText = 'Mic blocked in this browser — type below';
+        setTimeout(() => {
+            if (!isListening && !isFallbackRecording) dom.status.innerText = 'Tap to speak to Maximus';
+        }, 5000);
+    }
+}
+
+function stopFallbackRecordingAndSend(cancel = false) {
+    fallbackCancelFlag = cancel;
+    if (fallbackRecorder && fallbackRecorder.state !== 'inactive') {
+        try { fallbackRecorder.stop(); } catch (e) {}
+    } else {
+        isFallbackRecording = false;
+        isListening = false;
+        dom.orb.classList.remove('listening');
+    }
+}
+
+function startListening() {
+    if (isListening || isFallbackRecording) return;
     if (isSpeaking) return;
     if (micMuted) return;  // Don't start if mic is muted
+    if (useMediaRecorderFallback || !SpeechRecognition) {
+        startFallbackRecording();
+        return;
+    }
     try { recognition.start(); } catch (e) { console.log("Start failed:", e.message); }
 }
 
@@ -372,7 +520,8 @@ function toggleMicMute() {
         // Stop any active listening
         clearTimeout(submitTimer); submitTimer = null;
         stopCountdown();
-        try { recognition.stop(); } catch(e) {}
+        if (isFallbackRecording) stopFallbackRecordingAndSend(true);
+        try { recognition?.stop(); } catch(e) {}
         isListening = false;
         fullTranscript = '';
         dom.orb.classList.remove('listening');
@@ -784,10 +933,12 @@ dom.orb.addEventListener('click', () => {
             // If muted, single tap does nothing (user must double-tap to unmute)
             return;
         }
-        if (isListening || submitTimer) {
+        if (isFallbackRecording) {
+            stopFallbackRecordingAndSend(false);
+        } else if (isListening || submitTimer) {
             clearTimeout(submitTimer); submitTimer = null;
             stopCountdown();
-            try { recognition.stop(); } catch(e) {}
+            try { recognition?.stop(); } catch(e) {}
             isListening = false;
             dom.orb.classList.remove('listening');
             const text = fullTranscript.trim();
@@ -6279,7 +6430,7 @@ document.getElementById('install-close-btn')?.addEventListener('click', () => {
 
 // --- DYNAMIC VERSION ---
 const appScript = document.querySelector('script[src*="app.js"]');
-let versionStr = 'v157';
+let versionStr = 'v158';
 if (appScript) {
     const srcAttr = appScript.getAttribute('src') || appScript.src || '';
     const parts = srcAttr.split('?');
