@@ -4846,9 +4846,14 @@ function renderCodingTaskCard(t) {
                     <span class="ct-badge priority-badge priority-${priority}">${priority === 'high' ? '🔴 High' : priority === 'low' ? '🟢 Low' : '🟡 Medium'}</span>
                     <span class="ct-badge complexity">⚙️ ${complexity}</span>
                 </div>
+                ${(ct.last_agent_note && ['in_progress', 'needs_clarification', 'needs_plan_approval', 'needs_logging'].includes(status))
+                    ? `<div class="ct-agent-note ${status === 'needs_clarification' ? 'is-needs-input' : ''}">${escapeHtml(ct.last_agent_note)}</div>`
+                    : ''}
             </div>
             <button type="button" class="ct-improve-pill hidden" title="Background Improve status"></button>
-            <button type="button" class="ct-execute-btn ${STATUS_GROUPS.antigravGo.includes(status) ? '' : 'hidden'} ${ct.execute_now ? 'is-queued' : ''}" title="${ct.execute_now ? 'Queued for Antigravity — click to cancel' : 'Queue this task for Antigravity to execute automatically'}">${ct.execute_now ? '⏳ Queued' : '🚀 Execute'}</button>
+            ${(status === 'in_progress' || (status === 'needs_logging' && ct.execute_state === 'processing'))
+                ? `<span class="ct-processing-pill" title="Antigravity is actively working on this task${ct.execute_conversation_id ? ' (Conv: ' + escapeHtml(ct.execute_conversation_id.slice(0, 8)) + ')' : ''}">⚙️ Processing…</span>`
+                : `<button type="button" class="ct-execute-btn ${STATUS_GROUPS.antigravGo.includes(status) ? '' : 'hidden'} ${ct.execute_now ? 'is-queued' : ''}" title="${ct.execute_now ? 'Queued for Antigravity — click to cancel' : 'Queue this task for Antigravity to execute automatically'}">${ct.execute_now ? '⏳ Queued' : '🚀 Execute'}</button>`}
             <button class="ct-action-prompt-btn ${STATUS_GROUPS.antigravGo.includes(status) ? '' : 'hidden'}" title="Copy action prompt for Antigravity">📋 Action</button>
             <button class="ct-ref-btn ${STATUS_GROUPS.antigravGo.includes(status) ? '' : 'margin-left-auto'}" title="Copy task reference">🔗 Ref</button>
         </div>
@@ -6430,7 +6435,7 @@ document.getElementById('install-close-btn')?.addEventListener('click', () => {
 
 // --- DYNAMIC VERSION ---
 const appScript = document.querySelector('script[src*="app.js"]');
-let versionStr = 'v159';
+let versionStr = 'v160';
 if (appScript) {
     const srcAttr = appScript.getAttribute('src') || appScript.src || '';
     const parts = srcAttr.split('?');

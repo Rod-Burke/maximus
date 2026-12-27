@@ -4562,3 +4562,39 @@ progress.loading-spinner:indeterminate {
 .ct-execute-btn.hidden {
     display: none;
 }
+
+/* ============================================
+   CODING TASK PROCESSING PILL & AGENT NOTE (v160)
+   ============================================ */
+.ct-processing-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    background: rgba(56, 189, 248, 0.18);
+    color: #bae6fd;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.74rem;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.ct-agent-note {
+    margin-top: 0.35rem;
+    padding: 0.32rem 0.6rem;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    line-height: 1.35;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #e0f2fe;
+}
+
+.ct-agent-note.is-needs-input {
+    background: rgba(251, 191, 36, 0.14);
+    border-color: rgba(251, 191, 36, 0.45);
+    color: #fef3c7;
+}

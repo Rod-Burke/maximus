@@ -16,6 +16,16 @@ This file contains the persistent record of all completed tasks, architectural u
 
 ---
 
+## [v160] - 2026-12-27
+
+### Feature & Efficiency: Instant `⚙️ Processing…` State, Agent Feedback Banner & 99.9% Egress Reduction
+- **Changes**:
+  - **99.9% Lower Supabase Egress (`watch_coding_queue.py`, `maximus-queue-watcher`)**: Switched Queue Watcher from `list` (`limit: 1000`, ~200 KB/poll) to the ultra-lightweight `list_queued_coding_tasks` server-side filter (~30 bytes when idle — < 0.3 MB/month even at a 5-minute cadence).
+  - **Instant `⚙️ Processing…` Feedback (`watch_coding_queue.py`, `app.js`, `style.css`)**: The moment the watcher spawns an Antigravity conversation, it immediately marks the task `in_progress` + `execute_state: 'processing'` + `execute_conversation_id` + `last_agent_note`, so cards show a live **`⚙️ Processing…`** pill and never bounce back to `🚀 Execute`.
+  - **Built-In Blocker Feedback Loop (`watch_coding_queue.py`, `app.js`, `style.css`)**: Spawned agents now write plain-English blocker/input notes into `last_agent_note` and flip to `needs_clarification` if they ever need your input, rendered as a highlighted amber banner right on the card.
+
+---
+
 ## [v159] - 2026-12-27
 
 ### Polish: Hover Tooltips on Coding Task Action Buttons & Rename `Reevaluate` → `📊 Grade Spec`
