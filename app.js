@@ -4886,12 +4886,12 @@ function renderCodingTaskCard(t) {
                     <option value="medium" ${priority === 'medium' ? 'selected' : ''}>🟡 Medium</option>
                     <option value="low" ${priority === 'low' ? 'selected' : ''}>🟢 Low</option>
                 </select>
-                <button class="ct-action-btn ct-btn-improve">✨ Improve</button>
-                <button class="ct-action-btn ct-btn-evaluate">🔄 Reevaluate</button>
-                <button class="ct-action-btn ct-btn-rawtoggle">📝 Raw</button>
-                <button class="ct-action-btn ct-btn-edit">📝 Edit</button>
-                <button class="ct-action-btn ct-btn-save hidden">💾 Save</button>
-                <button class="ct-action-btn ct-btn-delete">🗑</button>
+                <button class="ct-action-btn ct-btn-improve" title="Use AI to rewrite and clarify this task spec (opens a before/after preview — nothing changes until you approve)">✨ Improve</button>
+                <button class="ct-action-btn ct-btn-evaluate" title="Grade how clear this written spec is (1–10) and auto-update its Status. Does NOT check your codebase to see if it's already built.">📊 Grade Spec</button>
+                <button class="ct-action-btn ct-btn-rawtoggle" title="Toggle between formatted preview and raw Markdown text (view only — does not modify the task)">📝 Raw</button>
+                <button class="ct-action-btn ct-btn-edit" title="Open the full Task Detail modal to edit title, content, dates, tags, and metadata">📝 Edit</button>
+                <button class="ct-action-btn ct-btn-save hidden" title="Save inline edits made to this description (and automatically re-grade spec readiness)">💾 Save</button>
+                <button class="ct-action-btn ct-btn-delete" title="Permanently delete this coding task (asks for confirmation first)">🗑</button>
             </div>
             <div class="ct-verification-section" style="display:${((ct.verification_items && ct.verification_items.length > 0) || status === 'needs_verification') ? 'block' : 'none'}">
                 <div class="ct-verification-header">
@@ -5566,7 +5566,7 @@ async function evaluateCodingTask(id, content, cardEl, meta) {
             evalBtn.textContent = `✅ ${STATUS_LABELS[newStatus] || newStatus} (${data.readiness_score}/10)`;
             evalBtn.style.color = '#22c55e';
             setTimeout(() => {
-                evalBtn.textContent = '🔄 Reevaluate';
+                evalBtn.textContent = '📊 Grade Spec';
                 evalBtn.style.color = '';
                 evalBtn.disabled = false;
             }, 3000);
@@ -6430,7 +6430,7 @@ document.getElementById('install-close-btn')?.addEventListener('click', () => {
 
 // --- DYNAMIC VERSION ---
 const appScript = document.querySelector('script[src*="app.js"]');
-let versionStr = 'v158';
+let versionStr = 'v159';
 if (appScript) {
     const srcAttr = appScript.getAttribute('src') || appScript.src || '';
     const parts = srcAttr.split('?');

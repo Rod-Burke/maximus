@@ -16,6 +16,15 @@ This file contains the persistent record of all completed tasks, architectural u
 
 ---
 
+## [v159] - 2026-12-27
+
+### Polish: Hover Tooltips on Coding Task Action Buttons & Rename `Reevaluate` → `📊 Grade Spec`
+- **Changes**:
+  - **Clear Hover Tooltips (`app.js`)**: Added descriptive `title` tooltips to all 6 Coding Task action buttons (`✨ Improve`, `📊 Grade Spec`, `📝 Raw`, `📝 Edit`, `💾 Save`, `🗑`) explaining what each button does and whether it modifies data.
+  - **Renamed `🔄 Reevaluate` → `📊 Grade Spec` (`app.js`)**: Clarified that this button grades how well-written the spec is (1–10) and updates status rather than checking the codebase.
+
+---
+
 ## [v157] - 2026-12-26
 
 ### Fix & Feature: Yellow Voice Orb Fallback (`MediaRecorder` + Gemini Audio Transcription)
