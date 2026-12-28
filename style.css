@@ -4598,3 +4598,26 @@ progress.loading-spinner:indeterminate {
     border-color: rgba(251, 191, 36, 0.45);
     color: #fef3c7;
 }
+
+/* ============================================
+   CODING TASK CONVERSATION ID BADGE (v161)
+   ============================================ */
+.ct-conv-btn {
+    padding: 0.26rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid rgba(167, 139, 250, 0.5);
+    background: rgba(139, 92, 246, 0.18);
+    color: #ddd6fe;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+}
+
+.ct-conv-btn:hover {
+    background: rgba(139, 92, 246, 0.32);
+    transform: translateY(-1px);
+}

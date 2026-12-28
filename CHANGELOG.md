@@ -16,6 +16,14 @@ This file contains the persistent record of all completed tasks, architectural u
 
 ---
 
+## [v161] - 2026-12-27
+
+### Polish: Antigravity Conversation ID Badge (`💬 <id>`) on Coding Task Cards
+- **Changes**:
+  - **Clickable `💬 <shortId>` Badge (`app.js`, `style.css`)**: Any Coding Task spawned by the Queue Watcher now displays a purple monospace **`💬 <shortId>`** badge on the card header. Clicking it copies the full Antigravity Conversation ID to clipboard (and `🔗 Ref` now includes the Conversation ID too when present).
+
+---
+
 ## [v160] - 2026-12-27
 
 ### Feature & Efficiency: Instant `⚙️ Processing…` State, Agent Feedback Banner & 99.9% Egress Reduction

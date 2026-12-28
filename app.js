@@ -4854,6 +4854,7 @@ function renderCodingTaskCard(t) {
             ${(status === 'in_progress' || (status === 'needs_logging' && ct.execute_state === 'processing'))
                 ? `<span class="ct-processing-pill" title="Antigravity is actively working on this task${ct.execute_conversation_id ? ' (Conv: ' + escapeHtml(ct.execute_conversation_id.slice(0, 8)) + ')' : ''}">⚙️ Processing…</span>`
                 : `<button type="button" class="ct-execute-btn ${STATUS_GROUPS.antigravGo.includes(status) ? '' : 'hidden'} ${ct.execute_now ? 'is-queued' : ''}" title="${ct.execute_now ? 'Queued for Antigravity — click to cancel' : 'Queue this task for Antigravity to execute automatically'}">${ct.execute_now ? '⏳ Queued' : '🚀 Execute'}</button>`}
+            ${ct.execute_conversation_id ? `<button type="button" class="ct-conv-btn" title="Antigravity Conversation ID: ${escapeHtml(ct.execute_conversation_id)} — click to copy ID (find under Maximus Coding Queue Watcher in Antigravity sidebar)">💬 ${escapeHtml(ct.execute_conversation_id.slice(0, 8))}</button>` : ''}
             <button class="ct-action-prompt-btn ${STATUS_GROUPS.antigravGo.includes(status) ? '' : 'hidden'}" title="Copy action prompt for Antigravity">📋 Action</button>
             <button class="ct-ref-btn ${STATUS_GROUPS.antigravGo.includes(status) ? '' : 'margin-left-auto'}" title="Copy task reference">🔗 Ref</button>
         </div>
@@ -5415,11 +5416,26 @@ function renderCodingTaskCard(t) {
         });
     }
 
+    const convBtn = el.querySelector('.ct-conv-btn');
+    if (convBtn && ct.execute_conversation_id) {
+        convBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const convId = ct.execute_conversation_id;
+            navigator.clipboard.writeText(convId).then(() => {
+                const orig = convBtn.textContent;
+                convBtn.textContent = '✅ Copied ID';
+                setTimeout(() => { convBtn.textContent = orig; }, 1500);
+            });
+        });
+    }
+
     const refBtn = el.querySelector('.ct-ref-btn');
     if (refBtn) {
         refBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            const textToCopy = `${summary} (ID: ${t.id})`;
+            const textToCopy = ct.execute_conversation_id
+                ? `${summary} (ID: ${t.id}, Conv: ${ct.execute_conversation_id})`
+                : `${summary} (ID: ${t.id})`;
             navigator.clipboard.writeText(textToCopy).then(() => {
                 const originalHTML = refBtn.innerHTML;
                 refBtn.innerHTML = '✅ Copied!';
@@ -6435,7 +6451,7 @@ document.getElementById('install-close-btn')?.addEventListener('click', () => {
 
 // --- DYNAMIC VERSION ---
 const appScript = document.querySelector('script[src*="app.js"]');
-let versionStr = 'v160';
+let versionStr = 'v161';
 if (appScript) {
     const srcAttr = appScript.getAttribute('src') || appScript.src || '';
     const parts = srcAttr.split('?');
